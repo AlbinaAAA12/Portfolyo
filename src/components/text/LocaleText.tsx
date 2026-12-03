@@ -57,6 +57,7 @@ function measurePositions(flow: HTMLElement, block: boolean): Position[] {
   const scaleX = flow.offsetWidth ? flow.getBoundingClientRect().width / flow.offsetWidth : 1;
   const scaleY = flow.offsetHeight ? flow.getBoundingClientRect().height / flow.offsetHeight : 1;
   const bounds = flow.getBoundingClientRect();
+  const baseFlowColor = getComputedStyle(flow).color;
   const counts = new Map<string, number>();
   const positions: Position[] = [];
   const walker = document.createTreeWalker(flow, NodeFilter.SHOW_TEXT);
@@ -97,7 +98,7 @@ function measurePositions(flow: HTMLElement, block: boolean): Position[] {
         fontVariant: style.fontVariant,
         letterSpacing: style.letterSpacing,
         lineHeight: style.lineHeight,
-        color: style.color,
+        color: style.color === baseFlowColor ? 'inherit' : style.color,
       });
     }
     node = walker.nextNode();
