@@ -1,0 +1,6 @@
+Sound effects: SND01_sine
+Author: Yasuhiro Tsuchiya
+Source archive: https://snd.dev/assets/sounds/SND01_sine.zip
+Source site: https://snd.dev/
+
+The selected WAV files are self-hosted from the official SND01_sine archive. Audio copyright remains with the respective authors, as stated by the source.

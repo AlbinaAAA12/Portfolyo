@@ -1,4 +1,8 @@
 .section-pages { position: absolute; inset: 0; overflow: hidden; }
+.desktop-section-page,
+.mobile-section-page { will-change: transform; }
+.desktop-section-page.is-exiting,
+.mobile-section-page.is-exiting { pointer-events: none; }
 
 @media (min-width: 1101px) {
   .app-shell:has(.desktop-section-viewport) { overflow: visible; }
@@ -9,6 +13,7 @@
     width: calc(100vw / var(--scene-scale, 1));
     margin-left: calc((1200px - 100vw / var(--scene-scale, 1)) / 2);
     touch-action: pan-y pinch-zoom;
+    overscroll-behavior-x: none;
   }
   .desktop-section-page {
     position: absolute;
@@ -48,6 +53,7 @@
     overflow: hidden;
     isolation: isolate;
     touch-action: pan-y pinch-zoom;
+    overscroll-behavior-x: none;
   }
   .mobile-section-page {
     position: absolute;
