@@ -121,7 +121,7 @@ export default function InteractivePortrait({ alt, playbackEnabled = true, class
   // Cover the translated edges without changing the photo's crop at rest.
   const imageScale = useTransform([rotateX, rotateY], ([x, y]: number[]) => 1 + Math.max(Math.abs(x), Math.abs(y)) / 14 * .065);
   const lightOpacity = useTransform(light, (value) => Math.max(0, Math.min(1, value)));
-  const lightBackground = useMotionTemplate`radial-gradient(100px circle at ${lightX}% ${lightY}%, rgba(255,255,255,.22), rgba(245,56,160,.06) 40%, transparent 72%)`;
+  const lightBackground = useMotionTemplate`radial-gradient(100px circle at ${lightX}% ${lightY}%, rgba(245,56,160,.07), rgba(245,56,160,.025) 40%, transparent 72%)`;
 
   useEffect(() => {
     const wrapper = wrapperRef.current;

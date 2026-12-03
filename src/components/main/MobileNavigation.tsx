@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { CaseId, Locale } from '../../types';
 import { asset } from '../../lib/assets';
 import { PreviewParallax } from '../media/PreviewParallax';
+import { LocaleText } from '../text/LocaleText';
 import './MobileNavigation.css';
 
 type Screen = 'about' | CaseId;
@@ -42,11 +43,11 @@ export default function MobileNavigation({ menuOpen, onMenuOpenChange, screen, l
     callback();
   };
   const openMenu = () => onMenuOpenChange(true);
-  const localeButton = <button className="mobile-locale-control" type="button" aria-label={switchLabel} onClick={() => setLocale(locale === 'ru' ? 'en' : 'ru')}>{locale === 'ru' ? 'Рус' : 'Eng'}</button>;
+  const localeButton = <button className="mobile-locale-control" type="button" aria-label={switchLabel} onClick={() => setLocale(locale === 'ru' ? 'en' : 'ru')}><LocaleText text={locale === 'ru' ? 'Рус' : 'Eng'} locale={locale} /></button>;
 
   return <>
     <div className="mobile-utility-row">
-      {isCase ? <><button className="mobile-back-control" type="button" onClick={() => closeAndSelect(onProjects)}>{locale === 'ru' ? 'Все кейсы' : 'All cases'}</button><span className="mobile-utility-spacer" /><button className="mobile-menu-trigger" type="button" ref={menuTriggerRef} onClick={openMenu}>{locale === 'ru' ? 'Меню' : 'Menu'}</button>{localeButton}</> : <><button className="mobile-menu-trigger" type="button" ref={menuTriggerRef} onClick={openMenu}>{locale === 'ru' ? 'Меню' : 'Menu'}</button><span className="mobile-utility-spacer" />{localeButton}</>}
+      {isCase ? <><button className="mobile-back-control" type="button" onClick={() => closeAndSelect(onProjects)}><LocaleText text={locale === 'ru' ? 'Все кейсы' : 'All cases'} locale={locale} /></button><span className="mobile-utility-spacer" /><button className="mobile-menu-trigger" type="button" ref={menuTriggerRef} onClick={openMenu}><LocaleText text={locale === 'ru' ? 'Меню' : 'Menu'} locale={locale} /></button>{localeButton}</> : <><button className="mobile-menu-trigger" type="button" ref={menuTriggerRef} onClick={openMenu}><LocaleText text={locale === 'ru' ? 'Меню' : 'Menu'} locale={locale} /></button><span className="mobile-utility-spacer" />{localeButton}</>}
     </div>
     <dialog className="mobile-navigation-dialog" ref={dialogRef} aria-label={locale === 'ru' ? 'Выбрать кейс' : 'Choose a case'} onCancel={(event) => { event.preventDefault(); onMenuOpenChange(false); }} onClose={() => { if (menuOpen) onMenuOpenChange(false); }} onClick={(event) => {
       if (event.target !== dialogRef.current) return;
@@ -58,7 +59,7 @@ export default function MobileNavigation({ menuOpen, onMenuOpenChange, screen, l
       <div className="mobile-navigation-content">
         <div className="mobile-navigation-projects" aria-label={locale === 'ru' ? 'Проекты' : 'Projects'}>
           {projects.map(({ id, image }) => <button className="mobile-navigation-project" type="button" key={id} aria-current={screen === id ? 'page' : undefined} onClick={() => closeAndSelect(() => onCase(id))}>
-            <PreviewParallax className="mobile-navigation-preview"><img src={asset(`figma/${image}`)} alt="" /></PreviewParallax><span>{caseNames[id]}</span>
+            <PreviewParallax className="mobile-navigation-preview"><img src={asset(`figma/${image}`)} alt="" /></PreviewParallax><span><LocaleText text={caseNames[id]} locale={locale} /></span>
           </button>)}
         </div>
       </div>

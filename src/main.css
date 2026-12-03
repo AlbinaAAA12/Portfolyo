@@ -92,7 +92,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--pink); outline-
 .case-meta { color: #c5c5c7; text-transform: uppercase; font-size: 14px; line-height: 1.2; font-weight: 600; letter-spacing: -.28px; margin: 0 0 16px; }
 .case-heading-row h1 { margin: 0; font-size: 36px; line-height: normal; font-weight: 600; letter-spacing: -.72px; text-box-trim: trim-both; text-box-edge: cap alphabetic; }
 .access-status { display: flex; align-items: center; gap: 8px; height: 36px; white-space: nowrap; font-size: 16px; font-weight: 500; }
-.access-status span { background: var(--tertiary); border-radius: 10px; height: 36px; display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; }
+.access-status > span { background: var(--tertiary); border-radius: 10px; height: 36px; display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; }
 .access-status .lock-icon { width: 40px; flex: 0 0 40px; padding: 6px; }
 .lock-icon img { display: block; width: 24px; height: 24px; }
 .more-button { position: relative; border: 0; border-radius: 100px; padding: 4px 4px 4px 12px; background: var(--tertiary); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 16px; font-weight: 600; letter-spacing: -.32px; cursor: pointer; }
@@ -210,11 +210,11 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--pink); outline-
   .case-mobile-heading .more-button, .case-mobile-heading .access-status { align-self: flex-end; }
   .case-mobile-heading .access-status { align-items: flex-end; }
   .access-status { min-height: 44px; height: auto; flex: 0 0 auto; font-size: 12px; }
-  .access-status span { min-height: 36px; height: auto; padding: 0 12px; }
+  .access-status > span { min-height: 36px; height: auto; padding: 0 12px; }
   .access-status .lock-icon { width: 40px; min-height: 40px; flex-basis: 40px; }
   .case-mobile-heading .case-heading-row--spirit { gap: 8px; }
   .case-heading-row--spirit .access-status { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; height: 36px; min-height: 36px; align-items: stretch; }
-  .case-heading-row--spirit .access-status span { height: 36px; min-height: 36px; padding: 0 4px; }
+  .case-heading-row--spirit .access-status > span { height: 36px; min-height: 36px; padding: 0 4px; }
   .case-heading-row--spirit .access-status .lock-icon { width: 100%; padding: 6px; }
   .more-button { min-height: 44px; padding: 6px 8px 6px 12px; font-size: 14px; }
   .more-button > img { width: 28px; height: 28px; }

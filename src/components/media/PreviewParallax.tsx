@@ -24,7 +24,7 @@ export function PreviewParallax({ children, as: Tag = 'span', enabled = true, in
   const y = useTransform(rotateX, value => -value / 8 * 5);
   const scale = useTransform([rotateX, rotateY], ([rx, ry]: number[]) => 1 + Math.max(Math.abs(rx), Math.abs(ry)) / 8 * .065);
   const opacity = useTransform(light, value => Math.max(0, Math.min(1, value)));
-  const background = useMotionTemplate`radial-gradient(${lightSize}px circle at ${lightX}% ${lightY}%, rgba(255,255,255,.22), rgba(245,56,160,.06) 40%, transparent 72%)`;
+  const background = useMotionTemplate`radial-gradient(${lightSize}px circle at ${lightX}% ${lightY}%, rgba(245,56,160,.07), rgba(245,56,160,.025) 40%, transparent 72%)`;
 
   useEffect(() => {
     const element = root.current;

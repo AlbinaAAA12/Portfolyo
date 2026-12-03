@@ -7,6 +7,7 @@ import { ProjectMedia } from './components/media/ProjectMedia';
 import { PreviewParallax } from './components/media/PreviewParallax';
 import InteractivePortrait from './components/main/InteractivePortrait';
 import { NoOrphans, prepareTypography } from './lib/typography';
+import { LocaleBlock, LocaleText } from './components/text/LocaleText';
 import PortfolioOverlays, { Resume } from './components/overlays/PortfolioOverlays';
 import Onboarding from './components/onboarding/Onboarding';
 import TestimonialSlider from './components/main/TestimonialSlider';
@@ -36,7 +37,7 @@ const copy = prepareTypography({
     designer: 'Дизайнер', contactTelegram: 'тг', contactEmail: 'почта', profileName: 'Альбина Тимофеева', testimonialName: 'Кристина', soon: 'Совсем скоро, оформляю', more: 'Больше', moreSoon: 'Больше скоро', onRequest: 'По запросу',
     loading: 'Макеты проекта', togglePreview: 'Макеты', toggleDescription: 'Описание',
     cases: {
-    spirit: { name: 'Spirit LBaaS', meta: 'Т-БАНК', description: 'Улучшение DevEx внутренней PaaS-платформы Т-Банка, проект NDA', tags: ['FinTech', 'PaaS', 'DevEx', 'B2B'] },
+    spirit: { name: 'Spirit LBaaS', meta: 'Т-БАНК', description: 'Внутренняя PaaS-платформа, в которой разработчики настраивают публикацию приложений. Я переработала сценарий настройки маршрутов и спроектировала интерфейс ограничения запросов. Изменения вышли в прод', tags: ['PaaS', 'DevEx', 'B2E', 'Web', 'FinTech'] },
     future: { name: 'ИИдеи Будущего', meta: 'LADDER ENJOYERS • 2025', description: 'Образовательная платформа IT-сообщества. Исследовала пользовательские сценарии конкурентов и спроектировала конструктор контестов для обучения школьников программированию', secondParagraph: 'Подготовила UI-kit для frontend-разработчика и варианты интерфейса для тестирования. Среднее время создания контеста сократилось на 11,2%', tags: ['Product design', 'UX research', 'EdTech', 'B2C'] },
       mozglab: { name: 'Мозг.лаб', meta: 'МОЗГ.ЛАБ • 2026', description: 'Платформа для обучения школьников работе с ИИ. Спроектировала онбординг, конструктор курсов и кабинеты ученика, учителя и родителя для рабочего MVP', secondParagraph: 'С командой привлекла 1,8\u00a0млн\u00a0₽ на развитие продукта', tags: ['Product design', 'EdTech', 'B2C / B2B', 'Веб-платформа'] },
     veritas: { name: 'Веритас', meta: 'ВЕРИТАС • 2026', description: 'Сервис предварительной оценки самочувствия. Я спроектировала веб-приложение с анкетой, загрузкой анализов, проверкой распознанных данных и историей результатов', secondParagraph: 'Использовала ИИ для прототипирования, подготовила полный дизайн приложения и лендинга', tags: ['Product design', 'HealthTech', 'AI prototyping'] },
@@ -49,7 +50,7 @@ const copy = prepareTypography({
     designer: 'Designer', contactTelegram: 'telegram', contactEmail: 'email', profileName: 'Albina Timofeeva', testimonialName: 'Kristina', soon: 'Coming soon — putting the case study together', more: 'More', moreSoon: 'More soon', onRequest: 'On request',
     loading: 'Project mockups', togglePreview: 'Previews', toggleDescription: 'Details',
     cases: {
-    spirit: { name: 'Spirit LBaaS', meta: 'T-BANK', description: 'Improving developer experience for T-Bank’s internal PaaS platform. NDA project', tags: ['FinTech', 'PaaS', 'DevEx', 'B2B'] },
+    spirit: { name: 'Spirit LBaaS', meta: 'T-BANK', description: 'An internal PaaS platform where developers configure application deployment. I redesigned the route configuration flow and designed the rate limiting interface. The changes went live', tags: ['PaaS', 'DevEx', 'B2E', 'Web', 'FinTech'] },
     future: { name: 'Ideas for the Future', meta: 'LADDER ENJOYERS • 2025', description: 'An educational platform for an IT community. I researched competitor user flows and designed a contest builder to teach school students programming', secondParagraph: 'I prepared a UI kit for the frontend developer and interface variants for testing. The average time to create a contest decreased by 11.2%', tags: ['Product design', 'UX research', 'EdTech', 'B2C'] },
       mozglab: { name: 'Mozg.lab', meta: 'MOZG.LAB • 2026', description: 'A platform teaching school students to work with AI. I designed onboarding, a course builder, and student, teacher, and parent dashboards for a working MVP', secondParagraph: 'Together with the team, I raised ₽1.8 million to develop the product', tags: ['Product design', 'EdTech', 'B2C / B2B', 'Web platform'] },
     veritas: { name: 'Veritas', meta: 'VERITAS • 2026', description: 'A service for a preliminary wellbeing assessment. I designed a web app with a questionnaire, lab result uploads, verification of extracted data, and a history of results', secondParagraph: 'I used AI for prototyping and prepared the complete design for the app and landing page', tags: ['Product design', 'HealthTech', 'AI prototyping'] },
@@ -85,7 +86,7 @@ function ResumeButton({ locale, className, onOpen, children }: {
     onFocus={() => { if (!resumeEnabled) setHintVisible(true); }} onBlur={hideHint}
     onKeyDown={(event) => { if (event.key === 'Escape') { hideHint(); event.stopPropagation(); } }}>
     {children}
-    {hintVisible && <span className="tooltip" id={tooltipId} role="tooltip">{locale === 'ru' ? 'Резюме временно недоступно' : 'Resume temporarily unavailable'}</span>}
+    {hintVisible && <span className="tooltip" id={tooltipId} role="tooltip"><LocaleText text={locale === 'ru' ? 'Резюме временно недоступно' : 'Resume temporarily unavailable'} locale={locale} /></span>}
   </button>;
 }
 
@@ -96,12 +97,12 @@ function Header({ locale, setLocale, screen, onAbout, onCases, onResume }: {
   const t = copy[locale];
   return <header className="topbar" aria-label={locale === 'ru' ? 'Основная навигация' : 'Main navigation'}>
     <div className={`locale-switch locale-switch--${locale}`} aria-label={locale === 'ru' ? 'Язык' : 'Language'}>
-      {(['ru', 'en'] as const).map((item) => <button className={locale === item ? 'locale-option is-active' : 'locale-option'} key={item} type="button" aria-pressed={locale === item} aria-label={item === 'ru' ? 'Русский' : 'English'} onClick={() => setLocale(item)}><span className={`locale-label locale-label--${item}`}>{item === 'ru' ? 'Рус' : 'Eng'}</span></button>)}
+      {(['ru', 'en'] as const).map((item) => <button className={locale === item ? 'locale-option is-active' : 'locale-option'} key={item} type="button" aria-pressed={locale === item} aria-label={item === 'ru' ? 'Русский' : 'English'} onClick={() => setLocale(item)}><span className={`locale-label locale-label--${item}`}><LocaleText text={item === 'ru' ? 'Рус' : 'Eng'} locale={locale} /></span></button>)}
     </div>
     <nav className="primary-nav">
-      <button className={`nav-pill ${screen === 'about' ? 'is-active' : ''}`} type="button" onClick={onAbout} aria-label={t.aboutAria} aria-current={screen === 'about' ? 'page' : undefined}><span>{t.navAbout}</span><span className="nav-pill-icon" aria-hidden="true"><img className="nav-pill-icon-default" src={asset(screen === 'about' ? 'figma/b6393.svg' : 'figma/nav-primary-default.svg')} alt="" /><img className="nav-pill-icon-hover" src={asset('figma/nav-primary-hover.svg')} alt="" /></span></button>
-      <button className={`nav-pill ${(screen !== 'about' && screen !== 'resume') ? 'is-active' : ''}`} type="button" onClick={onCases} aria-label={t.casesAria} aria-current={(screen !== 'about' && screen !== 'resume') ? 'page' : undefined}><span>{t.navCases}</span><span className="nav-pill-icon" aria-hidden="true"><img className="nav-pill-icon-default" src={asset(screen === 'about' || screen === 'resume' ? 'figma/nav-primary-default.svg' : 'figma/b6393.svg')} alt="" /><img className="nav-pill-icon-hover" src={asset('figma/nav-primary-hover.svg')} alt="" /></span></button>
-      <ResumeButton className={`nav-pill ${screen === 'resume' ? 'is-active' : ''}`} locale={locale} onOpen={onResume}><span>{t.navResume}</span><span className="nav-pill-icon" aria-hidden="true"><img className="nav-pill-icon-default" src={asset(screen === 'resume' ? 'figma/b6393.svg' : 'figma/nav-primary-default.svg')} alt="" /><img className="nav-pill-icon-hover" src={asset('figma/nav-primary-hover.svg')} alt="" /></span></ResumeButton>
+      <button className={`nav-pill ${screen === 'about' ? 'is-active' : ''}`} type="button" onClick={onAbout} aria-label={t.aboutAria} aria-current={screen === 'about' ? 'page' : undefined}><span><LocaleText text={t.navAbout} locale={locale} /></span><span className="nav-pill-icon" aria-hidden="true"><img className="nav-pill-icon-default" src={asset(screen === 'about' ? 'figma/b6393.svg' : 'figma/nav-primary-default.svg')} alt="" /><img className="nav-pill-icon-hover" src={asset('figma/nav-primary-hover.svg')} alt="" /></span></button>
+      <button className={`nav-pill ${(screen !== 'about' && screen !== 'resume') ? 'is-active' : ''}`} type="button" onClick={onCases} aria-label={t.casesAria} aria-current={(screen !== 'about' && screen !== 'resume') ? 'page' : undefined}><span><LocaleText text={t.navCases} locale={locale} /></span><span className="nav-pill-icon" aria-hidden="true"><img className="nav-pill-icon-default" src={asset(screen === 'about' || screen === 'resume' ? 'figma/nav-primary-default.svg' : 'figma/b6393.svg')} alt="" /><img className="nav-pill-icon-hover" src={asset('figma/nav-primary-hover.svg')} alt="" /></span></button>
+      <ResumeButton className={`nav-pill ${screen === 'resume' ? 'is-active' : ''}`} locale={locale} onOpen={onResume}><span><LocaleText text={t.navResume} locale={locale} /></span><span className="nav-pill-icon" aria-hidden="true"><img className="nav-pill-icon-default" src={asset(screen === 'resume' ? 'figma/b6393.svg' : 'figma/nav-primary-default.svg')} alt="" /><img className="nav-pill-icon-hover" src={asset('figma/nav-primary-hover.svg')} alt="" /></span></ResumeButton>
     </nav>
   </header>;
 }
@@ -124,15 +125,15 @@ function About({ locale, playbackEnabled, compact, titleRef, onCase, onResume }:
     <main className={`about-layout${compact ? ' is-compact' : ''}`}>
       <section className="profile-card surface">
         <div className="profile-top">
-          <div className="profile-heading"><InteractivePortrait className="portrait" alt={t.profileName} playbackEnabled={playbackEnabled} /><div className="profile-identity"><h1 ref={titleRef} tabIndex={compact ? -1 : undefined}>{t.profileName}</h1>{!compact && <div className="contact-links"><a href="https://t.me/Timofeeva_Albina" target="_blank" rel="noreferrer">{t.contactTelegram}</a><a href="mailto:albinatimofeeva11@gmail.com">{t.contactEmail}</a></div>}</div></div>
-          <p className="intro"><NoOrphans>{t.greeting}</NoOrphans></p>
+          <div className="profile-heading"><InteractivePortrait className="portrait" alt={t.profileName} playbackEnabled={playbackEnabled} /><div className="profile-identity"><h1 ref={titleRef} tabIndex={compact ? -1 : undefined}><LocaleText text={t.profileName} locale={locale} /></h1>{!compact && <div className="contact-links"><a href="https://t.me/Timofeeva_Albina" target="_blank" rel="noreferrer"><LocaleText text={t.contactTelegram} locale={locale} /></a><a href="mailto:albinatimofeeva11@gmail.com"><LocaleText text={t.contactEmail} locale={locale} /></a></div>}</div></div>
+          <p className="intro"><LocaleBlock locale={locale}><NoOrphans>{t.greeting}</NoOrphans></LocaleBlock></p>
         </div>
-        {compact && <div className="profile-actions"><div className="contact-links"><a href="https://t.me/Timofeeva_Albina" target="_blank" rel="noreferrer">{t.contactTelegram}</a><a href="mailto:albinatimofeeva11@gmail.com">{t.contactEmail}</a></div><ResumeButton className="profile-resume" locale={locale} onOpen={onResume}>{t.navResume}</ResumeButton></div>}
+        {compact && <div className="profile-actions"><div className="contact-links"><a href="https://t.me/Timofeeva_Albina" target="_blank" rel="noreferrer"><LocaleText text={t.contactTelegram} locale={locale} /></a><a href="mailto:albinatimofeeva11@gmail.com"><LocaleText text={t.contactEmail} locale={locale} /></a></div><ResumeButton className="profile-resume" locale={locale} onOpen={onResume}><LocaleText text={t.navResume} locale={locale} /></ResumeButton></div>}
         {!compact && <TestimonialSlider locale={locale} name={t.testimonialName} />}
       </section>
       {compact ? <section id="mobile-projects" className="mobile-projects" aria-label={locale === 'ru' ? 'Кейсы' : 'Cases'} tabIndex={-1}>
         <div className="mobile-project-grid">{mobileProjects.map(({ id, file, media, ratio }) => <button className="mobile-project-card" type="button" key={id} aria-label={`${locale === 'ru' ? 'Открыть кейс' : 'Open case'}: ${t.cases[id].name}`} onClick={() => onCase(id)}>
-          <span className="mobile-project-caption"><span>{t.cases[id].name}</span><img src={asset('figma/nav-primary-default.svg')} alt="" /></span>
+          <span className="mobile-project-caption"><span><LocaleText text={t.cases[id].name} locale={locale} /></span><img src={asset('figma/nav-primary-default.svg')} alt="" /></span>
           <PreviewParallax className="mobile-project-media" enabled={playbackEnabled} style={{ '--mobile-project-ratio': ratio } as CSSProperties}>
             {id === 'spirit' ? <SpiritPreview /> : media ? <ProjectMedia media={media} poster={`figma/${file}`} playbackEnabled={playbackEnabled} alt="" /> : <img src={asset(`figma/${file}`)} alt="" />}
           </PreviewParallax>
@@ -171,7 +172,7 @@ function ProjectGallery({ id, locale, range, playbackEnabled = true }: { id: Cas
   };
   const files = posters[id].map((item, index) => ({ ...item, index })).filter(({ index }) => range === undefined || (range === 'hero' ? index === 0 : index > 0));
   if (!files.length) return null;
-  if (id === 'spirit') return <PreviewParallax as="section" enabled={playbackEnabled} className={`gallery-panel gallery-panel--spirit${range ? ` gallery-panel--${range}` : ''}`} aria-label={locale === 'ru' ? `Макет: ${t.cases[id].name}` : `Mockup: ${t.cases[id].name}`}>
+  if (id === 'spirit') return <PreviewParallax as="section" enabled={false} className={`gallery-panel gallery-panel--spirit${range ? ` gallery-panel--${range}` : ''}`} aria-label={locale === 'ru' ? `Макет: ${t.cases[id].name}` : `Mockup: ${t.cases[id].name}`}>
     <div className="spirit-backdrop-wrap"><img className="spirit-backdrop" src={asset('figma/cdbc0.png')} alt="" /></div>
     <div className="spirit-empty-frame">
       <img src={asset('figma/spirit-empty-state.svg')} alt={locale === 'ru' ? 'Пустое состояние проекта Spirit LBaaS' : 'Spirit LBaaS project empty state'} />
@@ -230,18 +231,18 @@ function CasePage({ id, locale, compact, titleRef, onMore, playbackEnabled = tru
       window.removeEventListener('scroll', hideTooltip, true);
     };
   }, [compact, hintVisible]);
-  const accessStatus = <div className="access-status"><span className="lock-icon"><img src={asset('figma/1f4f8.svg')} alt="" /></span><span>{t.onRequest}</span></div>;
+  const accessStatus = <div className="access-status"><span className="lock-icon"><img src={asset('figma/1f4f8.svg')} alt="" /></span><span><LocaleText text={t.onRequest} locale={locale} /></span></div>;
   const moreControl = <button className={`more-button ${id === 'mozglab' ? 'more-button--mozglab' : ''}`} type="button" data-hint={hintVisible ? 'true' : 'false'} aria-label={labelSoon ? t.moreSoon : t.more} aria-describedby={showSoon && hintVisible ? tooltipId : undefined} onClick={(event) => {
       if (id === 'mozglab') onMore();
       else if (showSoon && compact) showHint(event.currentTarget);
-    }} onMouseEnter={showSoon ? showTooltip : undefined} onMouseLeave={showSoon ? hideTooltip : undefined} onFocus={showSoon ? showTooltip : undefined} onBlur={showSoon ? hideTooltip : undefined} title={showSoon ? t.soon : t.more}>{labelSoon ? t.moreSoon : t.more}<img src={asset('figma/371d6.svg')} alt="" />{showSoon && (!compact || hintVisible) && <span className="tooltip" id={tooltipId} role="tooltip" style={{ '--tooltip-max-width': tooltipMaxWidth } as CSSProperties}>{t.soon}</span>}</button>;
-  const heading = <div className={`case-heading-row${id === 'spirit' ? ' case-heading-row--spirit' : ''}`}><div><p className="case-meta">{item.meta}</p><h1 ref={titleRef} tabIndex={compact ? -1 : undefined}>{item.name}</h1></div>
+    }} onMouseEnter={showSoon ? showTooltip : undefined} onMouseLeave={showSoon ? hideTooltip : undefined} onFocus={showSoon ? showTooltip : undefined} onBlur={showSoon ? hideTooltip : undefined} title={showSoon ? t.soon : t.more}><LocaleText text={labelSoon ? t.moreSoon : t.more} locale={locale} /><img src={asset('figma/371d6.svg')} alt="" />{showSoon && (!compact || hintVisible) && <span className="tooltip" id={tooltipId} role="tooltip" style={{ '--tooltip-max-width': tooltipMaxWidth } as CSSProperties}><LocaleBlock locale={locale}><NoOrphans>{t.soon}</NoOrphans></LocaleBlock></span>}</button>;
+  const heading = <div className={`case-heading-row${id === 'spirit' ? ' case-heading-row--spirit' : ''}`}><div><p className="case-meta"><LocaleText text={item.meta} locale={locale} /></p><h1 ref={titleRef} tabIndex={compact ? -1 : undefined}><LocaleText text={item.name} locale={locale} /></h1></div>
     {hasRequestAccess ? accessStatus : moreControl}
   </div>;
-  const description = <div className={`case-description case-description--${id}`}><p><NoOrphans>{item.description}</NoOrphans></p>{'secondParagraph' in item && <p><NoOrphans>{item.secondParagraph}</NoOrphans></p>}</div>;
+  const description = <div className={`case-description case-description--${id}`}><p><LocaleBlock locale={locale}><NoOrphans>{item.description}</NoOrphans></LocaleBlock></p>{'secondParagraph' in item && <p><LocaleBlock locale={locale}><NoOrphans>{item.secondParagraph}</NoOrphans></LocaleBlock></p>}</div>;
   const balancedTags = compact && item.tags.length === 4 && id !== 'spirit';
   const tagClass = !compact ? 'tag-list' : id === 'spirit' ? 'tag-list tag-list--spirit' : balancedTags ? 'tag-list tag-list--balanced' : 'tag-list tag-list--scroll';
-  const tagItems = item.tags.map((tag) => <span className="tag" key={tag}><span>{tag}</span></span>);
+  const tagItems = item.tags.map((tag, index) => <span className="tag" key={index}><span><LocaleText text={tag} locale={locale} /></span></span>);
   const tagContent = balancedTags
     ? <><div className="tag-row">{tagItems.slice(0, 2)}</div><div className="tag-row">{tagItems.slice(2, 4)}</div></>
     : tagItems;
@@ -251,7 +252,7 @@ function CasePage({ id, locale, compact, titleRef, onMore, playbackEnabled = tru
       {compact ? <><div className="case-mobile-heading">{heading}</div><ProjectGallery id={id} locale={locale} range="hero" playbackEnabled={playbackEnabled} /><section className="case-info surface"><div className="case-copy">{description}</div>{tags}</section><ProjectGallery id={id} locale={locale} range="remaining" playbackEnabled={playbackEnabled} /></> : <><section className="case-info surface"><div className="case-copy">{heading}{description}</div>{tags}</section><ProjectGallery id={id} locale={locale} playbackEnabled={playbackEnabled} /></>}
     </main>
     {compact && <footer className="case-mobile-footer">
-      <button className="case-next-link" type="button" aria-label={`${locale === 'ru' ? 'Открыть кейс' : 'Open case'}: ${t.cases[caseOrder[(caseOrder.indexOf(id) + 1) % caseOrder.length]].name}`} onClick={() => onMore(caseOrder[(caseOrder.indexOf(id) + 1) % caseOrder.length])}><span className="case-next-name">{t.cases[caseOrder[(caseOrder.indexOf(id) + 1) % caseOrder.length]].name}</span></button>
+      <button className="case-next-link" type="button" aria-label={`${locale === 'ru' ? 'Открыть кейс' : 'Open case'}: ${t.cases[caseOrder[(caseOrder.indexOf(id) + 1) % caseOrder.length]].name}`} onClick={() => onMore(caseOrder[(caseOrder.indexOf(id) + 1) % caseOrder.length])}><span className="case-next-name"><LocaleText text={t.cases[caseOrder[(caseOrder.indexOf(id) + 1) % caseOrder.length]].name} locale={locale} /></span></button>
     </footer>}
   </>;
 }
