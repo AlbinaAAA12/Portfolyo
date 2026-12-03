@@ -7,6 +7,8 @@
   font: 500 16px/1.2 Manrope, sans-serif;
 }
 
+.mobile-utility-row--with-sound { gap: 8px; }
+
 .mobile-utility-spacer { flex: 1; }
 
 .mobile-menu-trigger,

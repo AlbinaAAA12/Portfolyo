@@ -228,7 +228,6 @@ function LocaleGlyphEngine({ locale, className, text, children, block }: EngineP
   const [glyphs, setGlyphs] = useState<Glyph[]>([]);
   const [ready, setReady] = useState(false);
   const reducedMotion = !!prefersReduced || mediaReduced;
-  const flowIsHidden = !!flowRef.current?.closest('[aria-hidden="true"], [inert]');
 
   useLayoutEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -391,7 +390,7 @@ function LocaleGlyphEngine({ locale, className, text, children, block }: EngineP
     data-ready={ready || undefined}
     data-reduced-motion={reducedMotion || undefined}>
     <span ref={flowRef} className={`locale-text__flow${block ? ' locale-block__content' : ''}`} data-locale-content={block || undefined}>{text !== undefined ? text : children}</span>
-    {ready && !reducedMotion && !flowIsHidden && <span className="locale-text__visual" aria-hidden="true">
+    {ready && !reducedMotion && <span className="locale-text__visual" aria-hidden="true">
       {glyphs.filter((glyph) => !isWhitespace(glyph.value)).map((glyph) => <GlyphView key={glyph.key} glyph={glyph} onAnimationComplete={handleAnimationComplete} />)}
     </span>}
   </span>;

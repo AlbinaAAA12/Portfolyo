@@ -20,6 +20,8 @@ import MobileBrandMarquee from './components/main/MobileBrandMarquee';
 import BrandStrip from './components/main/BrandStrip';
 import DesktopCaseDeck from './components/main/DesktopCaseDeck';
 import SectionPager from './components/main/SectionPager';
+import SoundControl from './components/main/SoundControl';
+import { mountUiSounds, playUiSound, preloadUiSounds, type UiSound } from './lib/uiSounds';
 
 type Screen = 'about' | CaseId;
 type OverlayKind = 'resume' | 'case' | null;
@@ -96,8 +98,11 @@ function Header({ locale, setLocale, screen, onAbout, onCases, onResume }: {
 }) {
   const t = copy[locale];
   return <header className="topbar" aria-label={locale === 'ru' ? 'Основная навигация' : 'Main navigation'}>
-    <div className={`locale-switch locale-switch--${locale}`} aria-label={locale === 'ru' ? 'Язык' : 'Language'}>
-      {(['ru', 'en'] as const).map((item) => <button className={locale === item ? 'locale-option is-active' : 'locale-option'} key={item} type="button" aria-pressed={locale === item} aria-label={item === 'ru' ? 'Русский' : 'English'} onClick={() => setLocale(item)}><span className={`locale-label locale-label--${item}`}><LocaleText text={item === 'ru' ? 'Рус' : 'Eng'} locale={locale} /></span></button>)}
+    <div className="header-preferences">
+      <div className={`locale-switch locale-switch--${locale}`} aria-label={locale === 'ru' ? 'Язык' : 'Language'}>
+        {(['ru', 'en'] as const).map((item) => <button className={locale === item ? 'locale-option is-active' : 'locale-option'} key={item} type="button" aria-pressed={locale === item} aria-label={item === 'ru' ? 'Русский' : 'English'} onClick={() => setLocale(item)}><span className={`locale-label locale-label--${item}`}><LocaleText text={item === 'ru' ? 'Рус' : 'Eng'} locale={locale} /></span></button>)}
+      </div>
+      <SoundControl locale={locale} />
     </div>
     <nav className="primary-nav">
       <button className={`nav-pill ${screen === 'about' ? 'is-active' : ''}`} type="button" onClick={onAbout} aria-label={t.aboutAria} aria-current={screen === 'about' ? 'page' : undefined}><span><LocaleText text={t.navAbout} locale={locale} /></span><span className="nav-pill-icon" aria-hidden="true"><img className="nav-pill-icon-default" src={asset(screen === 'about' ? 'figma/b6393.svg' : 'figma/nav-primary-default.svg')} alt="" /><img className="nav-pill-icon-hover" src={asset('figma/nav-primary-hover.svg')} alt="" /></span></button>
@@ -277,6 +282,16 @@ export default function App() {
   const pendingFocus = useRef<'case' | 'about' | 'projects' | null>(null);
   const overlayReturnFocus = useRef<HTMLElement | null>(null);
   const previousScreen = useRef<Screen>(screen);
+  const swipeSoundIndex = useRef(0);
+  useEffect(() => mountUiSounds(), []);
+  useEffect(() => { preloadUiSounds(); }, [onboarding]);
+  useEffect(() => {
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.isTrusted && event.key === 'Escape' && menuOpen && !overlay) playUiSound('transition_down');
+    };
+    document.addEventListener('keydown', onEscape, true);
+    return () => document.removeEventListener('keydown', onEscape, true);
+  }, [menuOpen, overlay]);
   useEffect(() => {
     if (!compact) setMenuOpen(false);
   }, [compact]);
@@ -325,14 +340,22 @@ export default function App() {
     setOverlay('resume');
   };
   const closeOverlay = () => {
+    playUiSound('transition_down');
     setOverlay(null);
     requestAnimationFrame(() => overlayReturnFocus.current?.focus({ preventScroll: true }));
+  };
+  const playSwipeSound = () => {
+    const sounds: UiSound[] = ['swipe_01', 'swipe_02', 'swipe_03'];
+    const sound = sounds[swipeSoundIndex.current % sounds.length];
+    swipeSoundIndex.current += 1;
+    playUiSound(sound);
   };
   const swipeSection = (direction: -1 | 1) => {
     if (overlay || onboarding || menuOpen) return;
     const current = swipeResume ? 2 : screen === 'about' ? 0 : 1;
     const next = current + direction;
     if (next < 0 || next > (resumeEnabled ? 2 : 1)) return;
+    playSwipeSound();
     setSwipeDirection(direction);
     pendingFocus.current = null;
     if (next === 2) setSwipeResume(true);
@@ -340,6 +363,25 @@ export default function App() {
       setSwipeResume(false);
       setScreen(next === 0 ? 'about' : screen === 'about' ? caseOrder[0] : screen);
     }
+  };
+  const handleUiClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || !event.nativeEvent.isTrusted) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest('[data-sound-control]')) return;
+    if (target.matches('.overlay-backdrop') && target === event.currentTarget.querySelector('.overlay-backdrop')) return;
+    if (target.matches('.mobile-navigation-dialog') && menuOpen) { playUiSound('transition_down'); return; }
+    const control = target.closest<HTMLButtonElement | HTMLAnchorElement>('button, a');
+    if (!control || control.matches(':disabled')) return;
+    if (control.matches('.resume-control[aria-disabled="true"]') || control.getAttribute('aria-disabled') === 'true') { playUiSound('disabled'); return; }
+    if (control.matches('.locale-option, .mobile-locale-control, .overlay-gallery-arrow, .overlay-gallery-dots button')) { playUiSound('select'); return; }
+    if (control.matches('.resume-control')) { playUiSound('transition_up'); return; }
+    if (control.matches('.overlay-close')) return;
+    if (control.matches('.mobile-menu-trigger')) { playUiSound(menuOpen ? 'transition_down' : 'transition_up'); return; }
+    if (control.matches('.more-button--mozglab')) { playUiSound('transition_up'); return; }
+    if (control.matches('.more-button')) return;
+    if (control.matches('.nav-pill:not(.resume-control), .mobile-back-control, .mobile-project-card, .mobile-navigation-project, .project-collage-hit, .rail-collapsed, .rail-item, .project-rail__compact, .project-rail__item, .case-next-link')) { playSwipeSound(); return; }
+    playUiSound('button');
   };
   useEffect(() => {
     if (previousScreen.current === screen && pendingFocus.current === null) return;
@@ -360,7 +402,7 @@ export default function App() {
     });
     return () => cancelAnimationFrame(frame);
   }, [screen, compact, onboarding, overlay, navigationRevision]);
-  return <div className={`scene-viewport${overlay || onboarding || menuOpen ? ' is-scroll-locked' : ''}`} ref={viewportRef} style={{ '--scene-scale': sceneScale } as CSSProperties}>
+  return <div className={`scene-viewport${overlay || onboarding || menuOpen ? ' is-scroll-locked' : ''}`} ref={viewportRef} style={{ '--scene-scale': sceneScale } as CSSProperties} onClick={handleUiClick}>
     <div className={`app-shell${!compact && screen !== 'about' ? ' app-shell--cases' : ''}`} lang={locale}>
     <div className="app-content">
       {compact ? <MobileNavigation menuOpen={menuOpen} onMenuOpenChange={setMenuOpen} screen={screen} locale={locale} setLocale={setLocale} caseNames={{ mozglab: copy[locale].cases.mozglab.name, spirit: copy[locale].cases.spirit.name, future: copy[locale].cases.future.name, veritas: copy[locale].cases.veritas.name }} onProjects={showCases} onCase={(id) => navigate(id, 'case')} /> : <Header locale={locale} setLocale={setLocale} screen={swipeResume ? 'resume' : screen} onAbout={showAbout} onCases={showCases} onResume={openResume} />}
@@ -370,7 +412,7 @@ export default function App() {
           overlayReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           setOverlay('case');
         } else navigate(target ?? screen, target === 'about' ? 'projects' : 'case');
-      }} /> : <DesktopCaseDeck locale={locale} initialCase={screen} request={desktopRequest} disabled={Boolean(overlay || onboarding || menuOpen)} progress={desktopProgress} sceneScale={sceneScale} onActiveChange={setScreen} renderCase={(id, playbackEnabled) => <CasePage id={id} locale={locale} compact={false} playbackEnabled={playbackEnabled} titleRef={(node) => { caseTitleRef.current = node; }} onMore={() => {
+      }} /> : <DesktopCaseDeck locale={locale} initialCase={screen} request={desktopRequest} disabled={Boolean(overlay || onboarding || menuOpen)} progress={desktopProgress} sceneScale={sceneScale} onActiveChange={(id) => setScreen((current) => current === 'about' ? current : id)} renderCase={(id, playbackEnabled) => <CasePage id={id} locale={locale} compact={false} playbackEnabled={playbackEnabled} titleRef={(node) => { caseTitleRef.current = node; }} onMore={() => {
         if (id === 'mozglab') {
           overlayReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           setOverlay('case');
