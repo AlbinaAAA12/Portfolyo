@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import type { Locale } from '../../types';
 import './LocaleText.css';
 
@@ -9,20 +9,39 @@ type LocaleTextProps = {
   className?: string;
 };
 
-type Glyph = {
+type LocaleBlockProps = {
+  locale: Locale;
+  children: ReactNode;
+  className?: string;
+};
+
+type GlyphPhase = 'present' | 'entering' | 'exiting';
+
+type GlyphStyle = {
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: string;
+  fontStyle: string;
+  fontStretch: string;
+  fontVariant: string;
+  letterSpacing: string;
+  lineHeight: string;
+  color: string;
+};
+
+type Glyph = GlyphStyle & {
   key: string;
   value: string;
   x: number;
   y: number;
   index: number;
   startX: number;
-  fontSize: number;
   delay: number;
-  phase: 'present' | 'entering' | 'exiting';
+  phase: GlyphPhase;
   epoch: number;
 };
 
-type Position = { key: string; value: string; x: number; y: number; index: number; fontSize: number };
+type Position = GlyphStyle & { key: string; value: string; x: number; y: number; index: number };
 
 function splitGraphemes(value: string) {
   const Segmenter = (Intl as unknown as { Segmenter?: new (locale?: string, options?: { granularity: 'grapheme' }) => { segment: (text: string) => Iterable<{ segment: string }> } }).Segmenter;
@@ -30,101 +49,132 @@ function splitGraphemes(value: string) {
   return Array.from(value);
 }
 
-function keyedGraphemes(value: string) {
+function isWhitespace(value: string) {
+  return /^\s+$/u.test(value);
+}
+
+function measurePositions(flow: HTMLElement, block: boolean): Position[] {
+  const scaleX = flow.offsetWidth ? flow.getBoundingClientRect().width / flow.offsetWidth : 1;
+  const scaleY = flow.offsetHeight ? flow.getBoundingClientRect().height / flow.offsetHeight : 1;
+  const bounds = flow.getBoundingClientRect();
   const counts = new Map<string, number>();
-  return splitGraphemes(value).map((part) => {
-    const occurrence = counts.get(part) ?? 0;
-    counts.set(part, occurrence + 1);
-    return { key: `${part}\u0000${occurrence}`, value: part };
+  const positions: Position[] = [];
+  const walker = document.createTreeWalker(flow, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+
+  while (node) {
+    const textNode = node as Text;
+    const value = textNode.nodeValue ?? '';
+    const style = getComputedStyle(textNode.parentElement ?? flow);
+    const fontSize = Number.parseFloat(style.fontSize) || 16;
+    const lineHeightValue = Number.parseFloat(style.lineHeight);
+    let offset = 0;
+    for (const grapheme of splitGraphemes(value)) {
+      const occurrence = counts.get(grapheme) ?? 0;
+      counts.set(grapheme, occurrence + 1);
+      const range = document.createRange();
+      range.setStart(textNode, offset);
+      offset += grapheme.length;
+      range.setEnd(textNode, offset);
+      const rect = range.getBoundingClientRect();
+      let y = (rect.top - bounds.top) / (scaleY || 1);
+      if (block) {
+        const rangeHeight = rect.height / (scaleY || 1);
+        const lineHeight = Number.isFinite(lineHeightValue) ? lineHeightValue : rangeHeight;
+        y -= (lineHeight - rangeHeight) / 2;
+      }
+      positions.push({
+        key: `${grapheme}\u0000${occurrence}`,
+        value: grapheme,
+        x: (rect.left - bounds.left) / (scaleX || 1),
+        y,
+        index: positions.length,
+        fontFamily: style.fontFamily,
+        fontSize,
+        fontWeight: style.fontWeight,
+        fontStyle: style.fontStyle,
+        fontStretch: style.fontStretch,
+        fontVariant: style.fontVariant,
+        letterSpacing: style.letterSpacing,
+        lineHeight: style.lineHeight,
+        color: style.color,
+      });
+    }
+    node = walker.nextNode();
+  }
+  return positions;
+}
+
+function sameGlyphs(a: Glyph[], b: Glyph[]) {
+  return a.length === b.length && a.every((glyph, index) => {
+    const other = b[index];
+    return glyph.key === other.key && glyph.value === other.value && glyph.x === other.x && glyph.y === other.y
+      && glyph.index === other.index && glyph.startX === other.startX && glyph.delay === other.delay
+      && glyph.phase === other.phase && glyph.epoch === other.epoch
+      && glyph.fontFamily === other.fontFamily && glyph.fontSize === other.fontSize
+      && glyph.fontWeight === other.fontWeight && glyph.fontStyle === other.fontStyle
+      && glyph.fontStretch === other.fontStretch && glyph.fontVariant === other.fontVariant
+      && glyph.letterSpacing === other.letterSpacing && glyph.lineHeight === other.lineHeight && glyph.color === other.color;
   });
 }
 
-function measurePositions(element: HTMLElement, text: string): Position[] {
-  const textNode = element.firstChild;
-  if (!(textNode instanceof Text)) return [];
-  const scaleX = element.offsetWidth ? element.getBoundingClientRect().width / element.offsetWidth : 1;
-  const scaleY = element.offsetHeight ? element.getBoundingClientRect().height / element.offsetHeight : 1;
-  const bounds = element.getBoundingClientRect();
-  const fontSize = Number.parseFloat(getComputedStyle(element).fontSize) || 16;
-  let offset = 0;
-  return keyedGraphemes(text).map(({ key, value }, index) => {
-    const range = document.createRange();
-    range.setStart(textNode, offset);
-    offset += value.length;
-    range.setEnd(textNode, offset);
-    const rect = range.getBoundingClientRect();
-    return {
-      key,
-      value,
-      x: (rect.left - bounds.left) / (scaleX || 1),
-      y: (rect.top - bounds.top) / (scaleY || 1),
-      index,
-      fontSize,
-    };
-  });
-}
-
-const GlyphView = memo(function GlyphView({ glyphKey, value, x, y, startX, fontSize, delay, phase, epoch, onAnimationComplete }: {
-  glyphKey: string;
-  value: string;
-  x: number;
-  y: number;
-  startX: number;
-  fontSize: number;
-  delay: number;
-  phase: Glyph['phase'];
-  epoch: number;
-  onAnimationComplete: (key: string, epoch: number, phase: Glyph['phase']) => void;
+const GlyphView = memo(function GlyphView({ glyph, onAnimationComplete }: {
+  glyph: Glyph;
+  onAnimationComplete: (key: string, epoch: number, phase: GlyphPhase) => void;
 }) {
-  const exiting = phase === 'exiting';
-  const entering = phase === 'entering';
-  const gx = useMotionValue(entering ? startX : x);
-  const gy = useMotionValue(entering ? y + fontSize * 0.3 : y);
-  const scale = useMotionValue(entering ? 0.68 : 1);
+  const entering = glyph.phase === 'entering';
+  const exiting = glyph.phase === 'exiting';
+  const gx = useMotionValue(entering ? glyph.startX : glyph.x);
+  const gy = useMotionValue(entering ? glyph.y + glyph.fontSize * 0.12 : glyph.y);
+  const scale = useMotionValue(entering ? 0.94 : 1);
   const fade = useMotionValue(entering ? 0 : 1);
-  const filter = useTransform(fade, (value) => `blur(${(1 - value) * fontSize * 0.35}px)`);
+  const filter = useTransform(fade, (value) => `blur(${Math.min((1 - value) * glyph.fontSize * 0.12, 4)}px)`);
   const callbackRef = useRef(onAnimationComplete);
-  const appliedPhase = useRef<Glyph['phase'] | null>(null);
+  const appliedPhase = useRef<GlyphPhase | null>(null);
   const appliedEpoch = useRef<number | null>(null);
   callbackRef.current = onAnimationComplete;
 
-  const targetX = exiting ? x + fontSize * 0.2 : x;
-  const targetY = exiting ? y - fontSize * 0.25 : y;
-  const coordinateDelay = useRef(phase === 'present' ? 0 : delay);
-  coordinateDelay.current = phase === 'present' ? 0 : delay;
+  const targetX = exiting ? glyph.x + glyph.fontSize * 0.06 : glyph.x;
+  const targetY = exiting ? glyph.y - glyph.fontSize * 0.1 : glyph.y;
+  const coordinateDelay = useRef(glyph.phase === 'present' ? 0 : glyph.delay);
+  coordinateDelay.current = glyph.phase === 'present' ? 0 : glyph.delay;
 
   useEffect(() => {
-    const positionDelay = coordinateDelay.current;
-    const xControl = animate(gx, targetX, { type: 'spring', stiffness: 300, damping: 22, mass: 0.65, delay: positionDelay });
-    const yControl = animate(gy, targetY, { type: 'spring', stiffness: 300, damping: 22, mass: 0.65, delay: positionDelay });
+    const ease = [0.4, 0, 0.2, 1] as const;
+    const delay = coordinateDelay.current;
+    const xControl = animate(gx, targetX, { duration: 0.7, ease, delay });
+    const yControl = animate(gy, targetY, { duration: 0.7, ease, delay });
     return () => { xControl.stop(); yControl.stop(); };
   }, [gx, gy, targetX, targetY]);
 
   useEffect(() => {
-    if (appliedPhase.current === phase && appliedEpoch.current === epoch) return;
-    appliedPhase.current = phase;
-    appliedEpoch.current = epoch;
+    if (appliedPhase.current === glyph.phase && appliedEpoch.current === glyph.epoch) return;
+    appliedPhase.current = glyph.phase;
+    appliedEpoch.current = glyph.epoch;
 
-    if (phase === 'present') {
-      // The fade and scale can finish on separate clocks; settle exactly at the final pose.
+    if (glyph.phase === 'present') {
       fade.set(1);
       scale.set(1);
       return;
     }
 
     let active = true;
-    const targetFade = phase === 'entering' ? 1 : 0;
-    const targetScale = phase === 'entering' ? 1 : 0.68;
-    const fadeControl = animate(fade, targetFade, {
-      duration: phase === 'entering' ? 0.3 : 0.22,
-      delay,
-      ease: [0.22, 1, 0.36, 1],
+    const enteringPhase = glyph.phase === 'entering';
+    const phase = glyph.phase;
+    const epoch = glyph.epoch;
+    const ease = [0.4, 0, 0.2, 1] as const;
+    const fadeControl = animate(fade, enteringPhase ? 1 : 0, {
+      duration: enteringPhase ? 0.65 : 0.45,
+      delay: glyph.delay,
+      ease,
     });
-    const scaleControl = animate(scale, targetScale, {
-      type: 'spring', stiffness: 300, damping: 22, mass: 0.65, delay,
+    const scaleControl = animate(scale, enteringPhase ? 1 : 0.94, {
+      duration: 0.7,
+      delay: glyph.delay,
+      ease,
     });
     void fadeControl.then(() => {
-      if (active) callbackRef.current(glyphKey, epoch, phase);
+      if (active) callbackRef.current(glyph.key, epoch, phase);
     });
     return () => {
       active = false;
@@ -133,29 +183,51 @@ const GlyphView = memo(function GlyphView({ glyphKey, value, x, y, startX, fontS
       appliedPhase.current = null;
       appliedEpoch.current = null;
     };
-  }, [phase, epoch, delay, fade, scale, glyphKey]);
+  }, [glyph.key, glyph.phase, glyph.epoch, glyph.delay, fade, scale]);
 
-  return <motion.span
-    className="locale-text__glyph"
-    data-glyph-phase={phase}
-    aria-hidden="true"
-    style={{ x: gx, y: gy, scale, opacity: fade, filter }}>
-    {value.trim() ? value : '\u00a0'}
+  return <motion.span className="locale-text__glyph" data-glyph-phase={glyph.phase} aria-hidden="true" style={{
+    x: gx,
+    y: gy,
+    scale,
+    opacity: fade,
+    filter,
+    fontFamily: glyph.fontFamily,
+    fontSize: glyph.fontSize,
+    fontWeight: glyph.fontWeight,
+    fontStyle: glyph.fontStyle,
+    fontStretch: glyph.fontStretch,
+    fontVariant: glyph.fontVariant,
+    letterSpacing: glyph.letterSpacing,
+    lineHeight: glyph.lineHeight,
+    color: glyph.color,
+    textTransform: 'none',
+  }}>
+    {isWhitespace(glyph.value) ? '\u00a0' : glyph.value}
   </motion.span>;
 });
 
-/** Inline text that morphs changed labels per grapheme while preserving natural text sizing. */
-export function LocaleText({ text, locale, className }: LocaleTextProps) {
+type EngineProps = {
+  locale: Locale;
+  className?: string;
+  text?: string;
+  children?: ReactNode;
+  block: boolean;
+};
+
+function LocaleGlyphEngine({ locale, className, text, children, block }: EngineProps) {
   const flowRef = useRef<HTMLSpanElement>(null);
   const initialized = useRef(false);
   const epoch = useRef(0);
   const currentKeys = useRef(new Set<string>());
   const previous = useRef<{ text: string; locale: Locale } | null>(null);
+  const completionQueue = useRef(new Map<string, { key: string; epoch: number; phase: GlyphPhase }>());
+  const completionFrame = useRef<number | null>(null);
   const prefersReduced = useReducedMotion();
   const [mediaReduced, setMediaReduced] = useState(false);
   const [glyphs, setGlyphs] = useState<Glyph[]>([]);
   const [ready, setReady] = useState(false);
   const reducedMotion = !!prefersReduced || mediaReduced;
+  const flowIsHidden = !!flowRef.current?.closest('[aria-hidden="true"], [inert]');
 
   useLayoutEffect(() => {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -165,24 +237,58 @@ export function LocaleText({ text, locale, className }: LocaleTextProps) {
     return () => media.removeEventListener('change', update);
   }, []);
 
+  const flushCompletions = useCallback(() => {
+    completionFrame.current = null;
+    const completions = Array.from(completionQueue.current.values());
+    completionQueue.current.clear();
+    if (!completions.length) return;
+    setGlyphs((previousGlyphs) => {
+      let next = previousGlyphs;
+      for (const completion of completions) {
+        const current = next.find((glyph) => glyph.key === completion.key);
+        if (!current || current.phase !== completion.phase || current.epoch !== completion.epoch) continue;
+        if (completion.phase === 'entering' && currentKeys.current.has(completion.key)) {
+          next = next.map((glyph) => glyph.key === completion.key ? { ...glyph, phase: 'present' } : glyph);
+        } else if (completion.phase === 'exiting' && !currentKeys.current.has(completion.key)) {
+          next = next.filter((glyph) => glyph.key !== completion.key);
+        }
+      }
+      return next === previousGlyphs || sameGlyphs(next, previousGlyphs) ? previousGlyphs : next;
+    });
+  }, []);
+
+  const handleAnimationComplete = useCallback((key: string, completedEpoch: number, phase: GlyphPhase) => {
+    completionQueue.current.set(`${key}\u0000${completedEpoch}\u0000${phase}`, { key, epoch: completedEpoch, phase });
+    if (completionFrame.current === null) completionFrame.current = requestAnimationFrame(flushCompletions);
+  }, [flushCompletions]);
+
+  useEffect(() => () => {
+    if (completionFrame.current !== null) cancelAnimationFrame(completionFrame.current);
+    completionFrame.current = null;
+    completionQueue.current.clear();
+  }, []);
+
   useLayoutEffect(() => {
     const flow = flowRef.current;
     if (!flow) return;
-    const prev = previous.current;
-    const textAndLocaleChanged = !!prev && prev.text !== text && prev.locale !== locale;
+    const previousInput = previous.current;
     let firstMeasure = true;
     let active = true;
     let resizeFrame = 0;
     const measure = () => {
       if (!active || !flowRef.current) return;
-      const positions = measurePositions(flowRef.current, text);
+      const measuredText = flowRef.current.textContent ?? '';
+      const positions = measurePositions(flowRef.current, block);
       const nextKeys = new Set(positions.map((position) => position.key));
       const nextEpoch = ++epoch.current;
-      const animateChange = initialized.current && firstMeasure && textAndLocaleChanged && !reducedMotion;
-      setGlyphs((previous) => {
-        const old = new Map(previous.map((glyph) => [glyph.key, glyph]));
-        const unmatchedOld = previous.filter((glyph) => glyph.phase !== 'exiting' && !nextKeys.has(glyph.key) && !/^\s+$/u.test(glyph.value));
-        const unmatchedNew = positions.filter((position) => !old.has(position.key) && !/^\s+$/u.test(position.value));
+      const hidden = !!flowRef.current.closest('[aria-hidden="true"], [inert]');
+      const animateChange = initialized.current && firstMeasure && !!previousInput
+        && previousInput.text !== measuredText && previousInput.locale !== locale
+        && !reducedMotion && !hidden;
+      setGlyphs((previousGlyphs) => {
+        const old = new Map(previousGlyphs.map((glyph) => [glyph.key, glyph]));
+        const unmatchedOld = previousGlyphs.filter((glyph) => glyph.phase !== 'exiting' && !nextKeys.has(glyph.key) && !isWhitespace(glyph.value));
+        const unmatchedNew = positions.filter((position) => !old.has(position.key) && !isWhitespace(position.value));
         const pairedStartX = new Map<string, number>();
         if (animateChange && unmatchedOld.length && unmatchedNew.length) {
           const pairCount = Math.min(unmatchedOld.length, unmatchedNew.length);
@@ -205,43 +311,44 @@ export function LocaleText({ text, locale, className }: LocaleTextProps) {
         const next: Glyph[] = positions.map((position) => {
           const prior = old.get(position.key);
           old.delete(position.key);
-          const isSpace = /^\s+$/u.test(position.value);
-          const phase = prior?.phase === 'entering'
+          const whitespace = isWhitespace(position.value);
+          const phase: GlyphPhase = prior?.phase === 'entering'
             ? 'entering'
             : prior?.phase === 'exiting' && animateChange
               ? 'entering'
-              : !animateChange || prior || isSpace
+              : !animateChange || prior || whitespace
                 ? 'present'
                 : 'entering';
+          let startX = prior?.phase === 'entering'
+            ? prior.startX
+            : prior?.phase === 'exiting'
+              ? prior.x
+              : pairedStartX.get(position.key) ?? position.x;
+          if (block && phase === 'entering' && pairedStartX.has(position.key)) {
+            const reach = position.fontSize * 0.8;
+            startX = Math.max(position.x - reach, Math.min(position.x + reach, startX));
+          }
           return {
             ...position,
             phase,
-            startX: prior?.phase === 'entering'
-              ? prior.startX
-              : prior?.phase === 'exiting'
-                ? prior.x
-                : pairedStartX.get(position.key) ?? position.x,
+            startX,
             delay: phase === 'entering'
-              ? prior?.phase === 'entering'
-                ? prior.delay
-                : 0.04 + Math.min(position.index * 0.012, 0.12)
+              ? prior?.phase === 'entering' ? prior.delay : Math.min(position.index * 0.004, 0.14)
               : 0,
-            epoch: prior?.phase === phase
-              ? prior.epoch
-              : nextEpoch,
+            epoch: prior?.phase === phase ? prior.epoch : nextEpoch,
           };
         });
         for (const prior of old.values()) {
           if (prior.phase === 'exiting') next.push(prior);
-          else if (animateChange && !/^\s+$/u.test(prior.value)) {
-            next.push({ ...prior, phase: 'exiting', delay: Math.min(prior.index * 0.012, 0.12), epoch: nextEpoch });
+          else if (animateChange && !isWhitespace(prior.value)) {
+            next.push({ ...prior, phase: 'exiting', delay: Math.min(prior.index * 0.003, 0.1), epoch: nextEpoch });
           }
         }
-        return next;
+        return sameGlyphs(next, previousGlyphs) ? previousGlyphs : next;
       });
       currentKeys.current = nextKeys;
       initialized.current = true;
-      previous.current = { text, locale };
+      previous.current = { text: measuredText, locale };
       firstMeasure = false;
       setReady(true);
     };
@@ -265,87 +372,34 @@ export function LocaleText({ text, locale, className }: LocaleTextProps) {
       window.removeEventListener('resize', scheduleMeasure);
       if (resizeFrame) cancelAnimationFrame(resizeFrame);
     };
-  }, [text, locale, reducedMotion]);
+  }, [locale, text, children, block, reducedMotion]);
 
   useLayoutEffect(() => {
     if (!reducedMotion) return;
-    setGlyphs((previous) => previous.filter((glyph) => currentKeys.current.has(glyph.key)).map((glyph) => ({ ...glyph, phase: 'present' })));
+    setGlyphs((previousGlyphs) => {
+      const next = previousGlyphs.filter((glyph) => currentKeys.current.has(glyph.key)).map((glyph) => ({ ...glyph, phase: 'present' as const, delay: 0 }));
+      return sameGlyphs(next, previousGlyphs) ? previousGlyphs : next;
+    });
   }, [reducedMotion]);
 
-  const handleAnimationComplete = (key: string, completedEpoch: number, phase: Glyph['phase']) => {
-    setGlyphs((previous) => {
-      const current = previous.find((glyph) => glyph.key === key);
-      if (!current || current.phase !== phase || current.epoch !== completedEpoch) return previous;
-      if (phase === 'entering') {
-        return currentKeys.current.has(key)
-          ? previous.map((glyph) => glyph.key === key ? { ...glyph, phase: 'present' } : glyph)
-          : previous;
-      }
-      if (phase === 'exiting' && !currentKeys.current.has(key)) return previous.filter((glyph) => glyph.key !== key);
-      return previous;
-    });
-  };
-  const handleAnimationCompleteCallback = useCallback(handleAnimationComplete, []);
-
-  return <span className={`locale-text${className ? ` ${className}` : ''}`} lang={locale} data-locale-text data-ready={ready || undefined} data-reduced-motion={reducedMotion || undefined}>
-    <span ref={flowRef} className="locale-text__flow">{text}</span>
-    {ready && !reducedMotion && <span className="locale-text__visual" aria-hidden="true">
-      {glyphs.map((glyph) => <GlyphView
-        key={glyph.key}
-        glyphKey={glyph.key}
-        value={glyph.value}
-        x={glyph.x}
-        y={glyph.y}
-        startX={glyph.startX}
-        fontSize={glyph.fontSize}
-        delay={glyph.delay}
-        phase={glyph.phase}
-        epoch={glyph.epoch}
-        onAnimationComplete={handleAnimationCompleteCallback}
-      />)}
+  return <span
+    className={`locale-text${block ? ' locale-text--block' : ''}${className ? ` ${className}` : ''}`}
+    lang={locale}
+    data-locale-text
+    data-locale-block={block || undefined}
+    data-ready={ready || undefined}
+    data-reduced-motion={reducedMotion || undefined}>
+    <span ref={flowRef} className={`locale-text__flow${block ? ' locale-block__content' : ''}`} data-locale-content={block || undefined}>{text !== undefined ? text : children}</span>
+    {ready && !reducedMotion && !flowIsHidden && <span className="locale-text__visual" aria-hidden="true">
+      {glyphs.filter((glyph) => !isWhitespace(glyph.value)).map((glyph) => <GlyphView key={glyph.key} glyph={glyph} onAnimationComplete={handleAnimationComplete} />)}
     </span>}
   </span>;
 }
 
-type LocaleBlockProps = {
-  locale: Locale;
-  children: ReactNode;
-  className?: string;
-};
-
-function LocaleBlockContent({ children, reducedMotion }: { children: ReactNode; reducedMotion: boolean }) {
-  const isPresent = useIsPresent();
-  return <motion.span
-    className="locale-block__content"
-    initial={{ opacity: 0, filter: 'blur(6px)' }}
-    animate={{ opacity: 1, filter: 'blur(0px)' }}
-    exit={reducedMotion ? { opacity: 0, filter: 'blur(0px)', transition: { duration: 0 } } : { opacity: 0, filter: 'blur(6px)', transition: { duration: 0.32, ease: [0.22, 1, 0.36, 1] } }}
-    transition={reducedMotion ? { duration: 0 } : { duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-    aria-hidden={!isPresent || undefined}
-    inert={!isPresent}
-    data-exiting={!isPresent || undefined}
-    data-locale-content>
-    {children}
-  </motion.span>;
+export function LocaleText({ text, locale, className }: LocaleTextProps) {
+  return <LocaleGlyphEngine text={text} locale={locale} className={className} block={false} />;
 }
 
-/** Block prose crossfades on locale changes while the latest content controls layout. */
 export function LocaleBlock({ locale, children, className }: LocaleBlockProps) {
-  const prefersReduced = useReducedMotion();
-  const [mediaReduced, setMediaReduced] = useState(false);
-  const reducedMotion = !!prefersReduced || mediaReduced;
-  useLayoutEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => setMediaReduced(media.matches);
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-  return <span className={`locale-block${className ? ` ${className}` : ''}`} lang={locale} data-locale-block data-reduced-motion={reducedMotion || undefined}>
-    {reducedMotion
-      ? <span className="locale-block__content" data-locale-content>{children}</span>
-      : <AnimatePresence initial={false} mode="sync">
-        <LocaleBlockContent key={locale} reducedMotion={false}>{children}</LocaleBlockContent>
-      </AnimatePresence>}
-  </span>;
+  return <LocaleGlyphEngine locale={locale} className={`locale-block${className ? ` ${className}` : ''}`} block>{children}</LocaleGlyphEngine>;
 }
