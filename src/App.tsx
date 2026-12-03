@@ -20,8 +20,7 @@ import MobileBrandMarquee from './components/main/MobileBrandMarquee';
 import BrandStrip from './components/main/BrandStrip';
 import DesktopCaseDeck from './components/main/DesktopCaseDeck';
 import SectionPager from './components/main/SectionPager';
-import SoundControl from './components/main/SoundControl';
-import { mountUiSounds, playUiSound, preloadUiSounds, type UiSound } from './lib/uiSounds';
+import { mountUiSounds, playUiSound, type UiSound } from './lib/uiSounds';
 
 type Screen = 'about' | CaseId;
 type OverlayKind = 'resume' | 'case' | null;
@@ -98,11 +97,8 @@ function Header({ locale, setLocale, screen, onAbout, onCases, onResume }: {
 }) {
   const t = copy[locale];
   return <header className="topbar" aria-label={locale === 'ru' ? 'Основная навигация' : 'Main navigation'}>
-    <div className="header-preferences">
-      <div className={`locale-switch locale-switch--${locale}`} aria-label={locale === 'ru' ? 'Язык' : 'Language'}>
-        {(['ru', 'en'] as const).map((item) => <button className={locale === item ? 'locale-option is-active' : 'locale-option'} key={item} type="button" aria-pressed={locale === item} aria-label={item === 'ru' ? 'Русский' : 'English'} onClick={() => setLocale(item)}><span className={`locale-label locale-label--${item}`}><LocaleText text={item === 'ru' ? 'Рус' : 'Eng'} locale={locale} /></span></button>)}
-      </div>
-      <SoundControl locale={locale} />
+    <div className={`locale-switch locale-switch--${locale}`} aria-label={locale === 'ru' ? 'Язык' : 'Language'}>
+      {(['ru', 'en'] as const).map((item) => <button className={locale === item ? 'locale-option is-active' : 'locale-option'} key={item} type="button" aria-pressed={locale === item} aria-label={item === 'ru' ? 'Русский' : 'English'} onClick={() => setLocale(item)}><span className={`locale-label locale-label--${item}`}><LocaleText text={item === 'ru' ? 'Рус' : 'Eng'} locale={locale} /></span></button>)}
     </div>
     <nav className="primary-nav">
       <button className={`nav-pill ${screen === 'about' ? 'is-active' : ''}`} type="button" onClick={onAbout} aria-label={t.aboutAria} aria-current={screen === 'about' ? 'page' : undefined}><span><LocaleText text={t.navAbout} locale={locale} /></span><span className="nav-pill-icon" aria-hidden="true"><img className="nav-pill-icon-default" src={asset(screen === 'about' ? 'figma/b6393.svg' : 'figma/nav-primary-default.svg')} alt="" /><img className="nav-pill-icon-hover" src={asset('figma/nav-primary-hover.svg')} alt="" /></span></button>
@@ -284,7 +280,6 @@ export default function App() {
   const previousScreen = useRef<Screen>(screen);
   const swipeSoundIndex = useRef(0);
   useEffect(() => mountUiSounds(), []);
-  useEffect(() => { preloadUiSounds(); }, [onboarding]);
   useEffect(() => {
     const onEscape = (event: KeyboardEvent) => {
       if (event.isTrusted && event.key === 'Escape' && menuOpen && !overlay) playUiSound('transition_down');
@@ -368,7 +363,6 @@ export default function App() {
     if (event.defaultPrevented || !event.nativeEvent.isTrusted) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (target.closest('[data-sound-control]')) return;
     if (target.matches('.overlay-backdrop') && target === event.currentTarget.querySelector('.overlay-backdrop')) return;
     if (target.matches('.mobile-navigation-dialog') && menuOpen) { playUiSound('transition_down'); return; }
     const control = target.closest<HTMLButtonElement | HTMLAnchorElement>('button, a');
