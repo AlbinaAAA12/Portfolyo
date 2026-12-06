@@ -1,6 +1,6 @@
 import { asset } from './assets';
 
-export type UiSound = 'button' | 'select' | 'swipe_01' | 'swipe_02' | 'swipe_03' | 'transition_up' | 'transition_down' | 'disabled';
+export type UiSound = 'button' | 'select' | 'hover' | 'swipe_01' | 'swipe_02' | 'swipe_03' | 'transition_up' | 'transition_down' | 'disabled';
 
 const soundFiles: UiSound[] = ['button', 'select', 'swipe_01', 'swipe_02', 'swipe_03', 'transition_up', 'transition_down', 'disabled'];
 const bytePromises = new Map<UiSound, Promise<ArrayBuffer | null>>();
@@ -52,17 +52,24 @@ function resumeContextFromGesture() {
 }
 
 async function decodeSound(sound: UiSound, context: AudioContext) {
-  let promise = decodedPromises.get(sound);
+  const sourceSound = sound === 'hover' ? 'select' : sound;
+  let promise = decodedPromises.get(sourceSound);
   if (!promise) {
-    promise = loadBytes(sound)
+    promise = loadBytes(sourceSound)
       .then((bytes) => bytes ? context.decodeAudioData(bytes.slice(0)) : null)
       .catch(() => null);
-    decodedPromises.set(sound, promise);
+    decodedPromises.set(sourceSound, promise);
   }
   return promise;
 }
 
 export function playUiSound(sound: UiSound) {
+  if (sound === 'hover') {
+    if (typeof document !== 'undefined' && !document.hidden && pendingHover?.dwellElapsed) {
+      playHoverSound(pendingHover, soundGeneration);
+    }
+    return;
+  }
   if (typeof document === 'undefined' || document.hidden) return;
   const now = Date.now();
   if (sound === lastPlayedSound && now - lastPlayedAt < 90) return;
@@ -90,26 +97,125 @@ export function playUiSound(sound: UiSound) {
   })();
 }
 
+type PendingHover = { control: Element; token: number; startedAt: number; dwellElapsed: boolean };
+let pendingHover: PendingHover | null = null;
+let hoverToken = 0;
+let lastHoverPlayedAt = 0;
+let hoverTimer: ReturnType<typeof setTimeout> | null = null;
+
+function cancelPendingHover() {
+  hoverToken += 1;
+  pendingHover = null;
+  if (hoverTimer !== null) {
+    clearTimeout(hoverTimer);
+    hoverTimer = null;
+  }
+}
+
+function findHoverControl(target: EventTarget | null) {
+  if (!(target instanceof Element)) return null;
+  const control = target.closest('button, a[href]');
+  const viewport = control?.closest('.scene-viewport');
+  if (!control || !viewport || !viewport.contains(control)) return null;
+  if (control.matches(':disabled, [aria-disabled="true"], .is-active, .is-current, [aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-selected="true"]')) return null;
+  if (control.closest('[inert], [aria-hidden="true"]')) return null;
+  return control;
+}
+
+function canUseHoverPointer(event: Event) {
+  if (!event.isTrusted || !('pointerType' in event) || (event as PointerEvent).pointerType !== 'mouse') return false;
+  if ((event as PointerEvent).buttons !== 0) return false;
+  return typeof window.matchMedia === 'function' && window.matchMedia('(any-hover: hover) and (any-pointer: fine)').matches;
+}
+
+function playHoverSound(pending: PendingHover, generation: number) {
+  const context = audioContext;
+  if (!context || context.state !== 'running' || !pending.dwellElapsed) return;
+  void (async () => {
+    try {
+      const buffer = await decodeSound('hover', context);
+      if (!buffer || pendingHover !== pending || pending.token !== hoverToken || Date.now() - pending.startedAt > 180 ||
+        document.hidden || generation !== soundGeneration || context !== audioContext || context.state !== 'running' ||
+        !pending.control.isConnected || findHoverControl(pending.control) !== pending.control || !pending.control.matches(':hover') ||
+        Date.now() - lastHoverPlayedAt < 160) return;
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = buffer;
+      gain.gain.value = 0.045;
+      source.connect(gain);
+      gain.connect(context.destination);
+      activeSources.add(source);
+      source.onended = () => { activeSources.delete(source); source.disconnect(); gain.disconnect(); };
+      source.start();
+      lastHoverPlayedAt = Date.now();
+    } catch { /* Audio is an enhancement; failures stay silent. */ }
+  })();
+}
+
 export function mountUiSounds() {
   mountCount += 1;
   if (mountCount === 1 && typeof window !== 'undefined') {
-    const onTrustedGesture = (event: Event) => { if (event.isTrusted) resumeContextFromGesture(); };
+    const onTrustedGesture = (event: Event) => {
+      if (!event.isTrusted) return;
+      cancelPendingHover();
+      resumeContextFromGesture();
+    };
+    const onPointerDown = (event: PointerEvent) => { cancelPendingHover(); onTrustedGesture(event); };
+    const onPointerMove = (event: PointerEvent) => { if (event.buttons !== 0) cancelPendingHover(); };
+    const onPointerOver = (event: PointerEvent) => {
+      if (!canUseHoverPointer(event)) { cancelPendingHover(); return; }
+      const control = findHoverControl(event.target);
+      if (!control) { cancelPendingHover(); return; }
+      if (event.relatedTarget instanceof Node && control.contains(event.relatedTarget)) return;
+      if (audioContext?.state !== 'running') { cancelPendingHover(); return; }
+      if (pendingHover?.control === control) return;
+      cancelPendingHover();
+      const pending: PendingHover = { control, token: hoverToken, startedAt: Date.now(), dwellElapsed: false };
+      pendingHover = pending;
+      hoverTimer = window.setTimeout(() => {
+        hoverTimer = null;
+        if (pendingHover !== pending || pending.token !== hoverToken || document.hidden || Date.now() - pending.startedAt < 60 ||
+          !control.isConnected || findHoverControl(control) !== control || !control.matches(':hover')) return;
+        if (Date.now() - lastHoverPlayedAt < 160) { cancelPendingHover(); return; }
+        pending.dwellElapsed = true;
+        playHoverSound(pending, soundGeneration);
+      }, 60);
+    };
+    const onPointerOut = (event: PointerEvent) => {
+      const control = pendingHover?.control;
+      if (control && event.target instanceof Node && control.contains(event.target) &&
+        !(event.relatedTarget instanceof Node && control.contains(event.relatedTarget))) cancelPendingHover();
+    };
+    const onClick = () => cancelPendingHover();
+    const onBlur = () => cancelPendingHover();
     const onVisibilityChange = () => {
       if (document.hidden) {
+        cancelPendingHover();
         soundGeneration += 1;
         activeSources.forEach((source) => { try { source.stop(); } catch { /* A source may already have ended. */ } });
         activeSources.clear();
       }
     };
-    window.addEventListener('pointerdown', onTrustedGesture, true);
+    window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onTrustedGesture, true);
+    window.addEventListener('pointerover', onPointerOver, true);
+    window.addEventListener('pointerout', onPointerOut, true);
+    window.addEventListener('pointermove', onPointerMove, true);
+    window.addEventListener('click', onClick, true);
+    window.addEventListener('blur', onBlur);
     document.addEventListener('visibilitychange', onVisibilityChange);
     preloadUiSounds();
     return () => {
       mountCount -= 1;
       if (mountCount !== 0) return;
-      window.removeEventListener('pointerdown', onTrustedGesture, true);
+      cancelPendingHover();
+      window.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('keydown', onTrustedGesture, true);
+      window.removeEventListener('pointerover', onPointerOver, true);
+      window.removeEventListener('pointerout', onPointerOut, true);
+      window.removeEventListener('pointermove', onPointerMove, true);
+      window.removeEventListener('click', onClick, true);
+      window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }
