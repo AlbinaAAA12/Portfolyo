@@ -1,6 +1,7 @@
 import { asset } from './assets';
 
 export type VideoKey =
+  | 'spirit-preview'
   | 'mozglab-landing'
   | 'mozglab-dashboard'
   | 'iidei-landing'

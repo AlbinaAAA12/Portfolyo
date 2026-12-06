@@ -16,7 +16,7 @@ const SLOT_MIN_X = -720;
 const SLOT_INDICES = Array.from({ length: SLOT_COUNT }, (_, index) => index - 4);
 const CARD_ASPECT_RATIOS: Record<CaseId, number> = {
   future: 209 / 118,
-  spirit: 3008 / 2066,
+  spirit: 16 / 9,
   mozglab: 1255 / 802,
   veritas: 792 / 415,
 };

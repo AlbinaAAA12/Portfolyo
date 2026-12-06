@@ -15,12 +15,12 @@ import CaseRail from './components/main/CaseRail';
 import ProjectCollage from './components/main/ProjectCollage';
 import { useCompactLayout } from './lib/useCompactLayout';
 import MobileNavigation from './components/main/MobileNavigation';
-import SpiritPreview from './components/main/SpiritPreview';
 import MobileBrandMarquee from './components/main/MobileBrandMarquee';
 import BrandStrip from './components/main/BrandStrip';
 import DesktopCaseDeck from './components/main/DesktopCaseDeck';
 import SectionPager from './components/main/SectionPager';
 import { mountUiSounds, playUiSound, type UiSound } from './lib/uiSounds';
+import type { VideoKey } from './lib/media';
 
 type Screen = 'about' | CaseId;
 type OverlayKind = 'resume' | 'case' | null;
@@ -110,15 +110,15 @@ function Header({ locale, setLocale, screen, onAbout, onCases, onResume }: {
 
 function About({ locale, playbackEnabled, compact, titleRef, onCase, onResume }: { locale: Locale; playbackEnabled: boolean; compact: boolean; titleRef: (node: HTMLHeadingElement | null) => void; onCase: (id: CaseId) => void; onResume: () => void }) {
   const t = copy[locale];
-  const projects: Array<{ id: CaseId; file: string; media?: 'iidei-landing' | 'mozglab-landing' | 'veritas-landing' }> = [
+  const projects: Array<{ id: CaseId; file: string; media?: VideoKey }> = [
     { id: 'future', file: 'card-iidei-landing.png', media: 'iidei-landing' },
-    { id: 'spirit', file: '28781.png' },
+    { id: 'spirit', file: 'card-spirit-preview.jpg', media: 'spirit-preview' },
     { id: 'mozglab', file: 'card-mozglab-landing.png', media: 'mozglab-landing' },
     { id: 'veritas', file: 'card-veritas-landing.png', media: 'veritas-landing' },
   ];
-  const mobileProjects: Array<{ id: CaseId; file: string; media?: 'iidei-landing' | 'mozglab-landing' | 'veritas-landing'; ratio: number }> = [
+  const mobileProjects: Array<{ id: CaseId; file: string; media?: VideoKey; ratio: number }> = [
     { id: 'mozglab', file: 'card-mozglab-landing.png', media: 'mozglab-landing', ratio: 1255 / 802 },
-    { id: 'spirit', file: '28781.png', ratio: 592 / 668 },
+    { id: 'spirit', file: 'card-spirit-preview.jpg', media: 'spirit-preview', ratio: 16 / 9 },
     { id: 'future', file: 'card-iidei-landing.png', media: 'iidei-landing', ratio: 209 / 118 },
     { id: 'veritas', file: 'card-veritas-landing.png', media: 'veritas-landing', ratio: 792 / 415 },
   ];
@@ -136,7 +136,7 @@ function About({ locale, playbackEnabled, compact, titleRef, onCase, onResume }:
         <div className="mobile-project-grid">{mobileProjects.map(({ id, file, media, ratio }) => <button className="mobile-project-card" type="button" key={id} aria-label={`${locale === 'ru' ? 'Открыть кейс' : 'Open case'}: ${t.cases[id].name}`} onClick={() => onCase(id)}>
           <span className="mobile-project-caption"><span><LocaleText text={t.cases[id].name} locale={locale} /></span><img src={asset('figma/nav-primary-default.svg')} alt="" /></span>
           <PreviewParallax className="mobile-project-media" enabled={playbackEnabled} style={{ '--mobile-project-ratio': ratio } as CSSProperties}>
-            {id === 'spirit' ? <SpiritPreview /> : media ? <ProjectMedia media={media} poster={`figma/${file}`} playbackEnabled={playbackEnabled} alt="" /> : <img src={asset(`figma/${file}`)} alt="" />}
+            {media ? <ProjectMedia media={media} poster={`figma/${file}`} playbackEnabled={playbackEnabled} alt="" /> : <img src={asset(`figma/${file}`)} alt="" />}
           </PreviewParallax>
         </button>)}</div>
       </section> : <ProjectCollage projects={projects} locale={locale} caseName={(id) => t.cases[id].name} onCase={onCase} playbackEnabled={playbackEnabled} />}
