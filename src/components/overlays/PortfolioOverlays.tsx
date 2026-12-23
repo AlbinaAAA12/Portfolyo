@@ -7,6 +7,7 @@ import { useCompactLayout } from '../../lib/useCompactLayout';
 import { useSwipeDownDismiss } from '../../lib/useSwipeDownDismiss';
 import { NoOrphans, prepareTypography } from '../../lib/typography';
 import { ResumeArtwork } from './ResumeArtwork';
+import { ResumeContacts } from './ResumeContacts';
 import './overlays.css';
 
 type Props = { kind: 'resume' | 'case' | null; locale: Locale; onClose: () => void };
@@ -15,11 +16,11 @@ const resumeText = {
   ru: {
     name: 'Альбина Тимофеева', title: 'Продуктовый дизайнер', role: 'Роль', stack: 'Инструменты',
     download: 'Скачать PDF', pdfNote: 'PDF на русском', experience: 'Опыт работы',
-    skills: 'Ключевые навыки', education: 'Образование и язык', degree: 'Бакалавриат · 2025–2029',
-    university: 'Сибирский федеральный университет', specialty: 'Прикладная информатика в искусстве и интерактивных медиа',
-    english: 'Английский — B2', about: 'Обо мне', location: 'Красноярск. Предпочитаю удалённую работу, готова к переезду.',
+    skills: 'Ключевые навыки', education: 'Образование и язык', degree: '2025–2029',
+    university: 'Сибирский федеральный университет', specialty: 'Бакалавриат · Прикладная информатика в искусстве и интерактивных медиа',
+    english: 'Английский — B2',
     aboutText: 'Около 2,5 лет опыта в проектировании веб-интерфейсов. В Т-Банке создавала инструменты для разработчиков, в EdTech — платформы для школьников и учителей.',
-    skillItems: ['UX/UI-дизайн', 'Developer Experience (DevEx)', 'Интервью с пользователями', 'Юзабилити-тестирование', 'A/B-тестирование', 'User Flow', 'CJM', 'JTBD', 'Дизайн-системы', 'Интерактивные прототипы'],
+    skillItems: ['UX/UI-дизайн', 'Developer Experience (DevEx)', 'Дизайн-системы', 'Интерактивные прототипы', 'User Flow', 'Интервью с пользователями', 'Юзабилити-тестирование', 'A/B-тестирование', 'CJM', 'JTBD'],
     tools: 'Figma, Miro, Framer, Jira, Confluence, HTML-прототипирование с помощью ИИ.',
     jobs: [
       { period: 'Июнь 2026 — октябрь 2026', company: 'Т-Банк · Spirit', role: 'Продуктовый дизайнер', intro: 'Проектировала сценарии публикации приложений на внутренней PaaS-платформе для разработчиков.', bullets: ['Перестроила форму так, чтобы разработчики видели только нужные для выбранного сервиса настройки. На юзабилити-тестах задача занимала на 16% меньше времени, чем раньше.', 'Участвовала в четырёх UX-исследованиях. Вместе с командой анализировала, на каких этапах пользователи сталкивались с трудностями, и дорабатывала интерфейс.', 'Спроектировала интерфейс для управления нагрузкой на сервис без прямых запросов к API. С помощью ИИ собрала интерактивный HTML-прототип и проверила логику формы на тестах.', 'Обновила подсказки и порядок действий в форме. По данным продуктовой аналитики, доля переходов в документацию снизилась с 15% до 9%.', 'Предложила единые правила размещения ссылок на документацию. Провела UX-аудит нескольких сервисов и подготовила руководство для команды дизайн-системы.'] },
@@ -30,11 +31,11 @@ const resumeText = {
   en: {
     name: 'Albina Timofeeva', title: 'Product Designer', role: 'Role', stack: 'Tools',
     download: 'Download PDF', pdfNote: 'PDF in Russian', experience: 'Experience',
-    skills: 'Key skills', education: 'Education and language', degree: 'Bachelor’s degree · 2025–2029',
-    university: 'Siberian Federal University', specialty: 'Applied Computer Science in Art and Interactive Media',
-    english: 'English — B2', about: 'About me', location: 'Krasnoyarsk. I prefer remote work and am open to relocation.',
+    skills: 'Key skills', education: 'Education and language', degree: '2025–2029',
+    university: 'Siberian Federal University', specialty: 'Bachelor’s degree · Applied Computer Science in Art and Interactive Media',
+    english: 'English — B2',
     aboutText: 'Around 2.5 years of experience designing web interfaces. At T-Bank I created tools for developers, and in EdTech I designed platforms for students and teachers.',
-    skillItems: ['UX/UI design', 'Developer Experience (DevEx)', 'User interviews', 'Usability testing', 'A/B testing', 'User Flow', 'CJM', 'JTBD', 'Design systems', 'Interactive prototypes'],
+    skillItems: ['UX/UI design', 'Developer Experience (DevEx)', 'Design systems', 'Interactive prototypes', 'User Flow', 'User interviews', 'Usability testing', 'A/B testing', 'CJM', 'JTBD'],
     tools: 'Figma, Miro, Framer, Jira, Confluence, AI-assisted HTML prototyping.',
     jobs: [
       { period: 'June 2026 — October 2026', company: 'T-Bank · Spirit', role: 'Product Designer', intro: 'Designed application publishing workflows on an internal PaaS platform for developers.', bullets: ['Redesigned a form to show developers only the settings relevant to the selected service. In usability tests, the task took 16% less time than before.', 'Participated in four UX studies. With the team, analyzed where users encountered difficulties and refined the interface.', 'Designed an interface for managing service load without direct API requests. Built an interactive HTML prototype with AI assistance and tested the form logic.', 'Updated form hints and the sequence of actions. Product analytics showed that the share of visits to documentation fell from 15% to 9%.', 'Proposed consistent rules for placing documentation links. Audited several services and prepared a guide for the design system team.'] },
@@ -95,11 +96,7 @@ export function Resume({ locale, close, showStickyClose, animateDismiss = false 
       <div className="overlay-profile">
         <h1 id="overlay-resume-title">{copy.name}</h1><p className="overlay-profile-title">{copy.title}</p>
       </div>
-      <div className="overlay-contact" aria-label={locale === 'ru' ? 'Контакты' : 'Contacts'}>
-        <a href="mailto:albinatimofeeva11@gmail.com">albinatimofeeva11@gmail.com</a>
-        <a href="https://t.me/Timofeeva_Albina" target="_blank" rel="noreferrer">Telegram: @Timofeeva_Albina</a>
-        <a href="tel:+79509844129">+7 (950) 984-41-29</a>
-      </div>
+      <ResumeContacts locale={locale} />
       <div className="overlay-download-group">
         <a className="overlay-download" href={asset('resume.pdf')} download="Albina-Timofeeva-resume.pdf">{copy.download}</a>
         {locale === 'en' && <span className="overlay-download-note">{copy.pdfNote}</span>}
@@ -107,7 +104,7 @@ export function Resume({ locale, close, showStickyClose, animateDismiss = false 
       <button className="overlay-close overlay-close-resume" type="button" data-primary-resume-close onClick={dismiss} aria-label={locale === 'ru' ? 'Закрыть резюме' : 'Close resume'}>×</button>
     </header>
     <div className="overlay-resume-body">
-      <section className="overlay-job-meta"><strong>{copy.about}</strong><div className="overlay-body-copy"><p>{copy.aboutText}</p><p>{copy.location}</p></div></section>
+      <p className="overlay-resume-intro">{copy.aboutText}</p>
       <section className="overlay-resume-body overlay-resume-experience" aria-label={copy.experience}>
         <h2 className="overlay-resume-section-title">{copy.experience}</h2>
         {copy.jobs.map((job) => <section className="overlay-job" key={job.company}>
@@ -116,11 +113,13 @@ export function Resume({ locale, close, showStickyClose, animateDismiss = false 
           </div>
         </section>)}
       </section>
-      <section className="overlay-job-meta"><strong>{copy.skills}</strong><div className="overlay-resume-skills"><Tags items={copy.skillItems} /><p>{copy.tools}</p></div></section>
+      <section className="overlay-resume-skills">
+        <h2 className="overlay-resume-section-title">{copy.skills}</h2>
+        <Tags items={copy.skillItems} /><p>{copy.tools}</p>
+      </section>
       <section className="overlay-education">
         <h2 className="overlay-resume-section-title">{copy.education}</h2>
-        <div className="overlay-education-degree"><strong>{copy.degree}</strong><div className="overlay-job-details"><h3>{copy.university}</h3><p>{copy.specialty}</p></div></div>
-        <div className="overlay-job-meta"><strong>{copy.english}</strong></div>
+        <div className="overlay-education-degree"><strong>{copy.degree}</strong><div className="overlay-job-details"><h3>{copy.university}</h3><p>{copy.specialty}</p><p className="overlay-education-language">{copy.english}</p></div></div>
       </section>
     </div>
     <div className="overlay-resume-art"><ResumeArtwork /></div>
