@@ -1,8 +1,4 @@
 .section-pages { position: absolute; inset: 0; overflow: hidden; }
-.desktop-section-page,
-.mobile-section-page { will-change: transform; }
-.desktop-section-page.is-exiting,
-.mobile-section-page.is-exiting { pointer-events: none; }
 
 @media (min-width: 1101px) {
   .app-shell:has(.desktop-section-viewport) { overflow: visible; }
@@ -12,15 +8,12 @@
     min-height: 0;
     width: calc(100vw / var(--scene-scale, 1));
     margin-left: calc((1200px - 100vw / var(--scene-scale, 1)) / 2);
-    touch-action: pan-y pinch-zoom;
-    overscroll-behavior-x: none;
   }
   .desktop-section-page {
     position: absolute;
     inset: 0;
     overflow: hidden;
     background: var(--page);
-    touch-action: pan-y pinch-zoom;
   }
   .desktop-section-content {
     display: flex;
@@ -30,9 +23,6 @@
     height: 668px;
     margin: 0 auto;
   }
-  .desktop-section-page.is-resume { overflow-y: auto; overscroll-behavior: contain; }
-  .desktop-section-page.is-resume .desktop-section-content { height: auto; min-height: 668px; padding: 16px 0 40px; }
-  .desktop-section-content > .overlay-resume { flex: 0 0 auto; }
   .desktop-section-viewport.is-disabled .desktop-section-page { overflow: hidden; }
 }
 
@@ -52,8 +42,6 @@
     margin-left: calc((100% - 100vw) / 2);
     overflow: hidden;
     isolation: isolate;
-    touch-action: pan-y pinch-zoom;
-    overscroll-behavior-x: none;
   }
   .mobile-section-page {
     position: absolute;
@@ -62,7 +50,6 @@
     overflow-y: auto;
     overscroll-behavior-y: contain;
     background: var(--page);
-    touch-action: pan-y pinch-zoom;
   }
   .mobile-section-viewport.is-disabled .mobile-section-page { overflow: hidden; }
   .mobile-section-content {
@@ -73,5 +60,4 @@
     margin: 0 auto;
     padding: 0 max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   }
-  .mobile-section-content > .overlay-resume { margin-top: 16px; }
 }

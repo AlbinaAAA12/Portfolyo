@@ -1,5 +1,5 @@
-<!doctype html><html><head><title>Desktop section swipe checks</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
-<div id="root"></div><button id="run" style="position:fixed;bottom:0;right:0;z-index:9000">Run desktop checks</button><pre id="results" style="position:fixed;bottom:28px;right:0;z-index:9000;background:white;max-height:25vh;overflow:auto;font-size:10px"></pre>
+<!doctype html><html><head><title>Desktop section navigation checks</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<div id="root"></div><button id="run" data-status="idle" style="position:fixed;bottom:0;right:0;z-index:9000">Run desktop checks</button><pre id="results" style="position:fixed;bottom:28px;right:0;z-index:9000;background:white;max-height:25vh;overflow:auto;font-size:10px"></pre>
 <script type="module">
 import React from 'react';
 import ReactDOM from 'react-dom/client';
@@ -7,54 +7,60 @@ import App from '/src/App.tsx';
 import '/src/main.css';
 ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const run=document.querySelector('#run'), results=document.querySelector('#results');
 const rows=[];
-const check=(label,condition,data)=>{rows.push({label,pass:!!condition,data});document.querySelector('#results').textContent=JSON.stringify(rows,null,2);if(!condition)throw Error(label);};
-const page=()=>document.querySelector('.desktop-section-page:not([aria-hidden])');
-const frame=()=>document.querySelector('.desktop-section-viewport');
-const about=()=>!!page().querySelector('.about-layout');
-const cases=()=>!!page().querySelector('.case-deck');
-const resume=()=>!!page().querySelector('.overlay-resume');
-const header=()=>document.querySelector('.topbar').getBoundingClientRect();
-function wheel(dx,dy=0,target=page(),ctrl=false){const event=new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaX:dx,deltaY:dy,ctrlKey:ctrl});target.dispatchEvent(event);return event.defaultPrevented;}
+const check=(label,condition,data)=>{rows.push({label,pass:!!condition,data});results.textContent=JSON.stringify(rows,null,2);if(!condition)throw Error(label);};
+const page=()=>document.querySelector('.desktop-section-page');
+const about=()=>!!page()?.querySelector('.about-layout');
+const cases=()=>!!page()?.querySelector('.case-deck');
+const nav=()=>[...document.querySelectorAll('.primary-nav button')];
+const wheel=(dx,dy=0,target=page(),ctrl=false)=>{const event=new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaX:dx,deltaY:dy,ctrlKey:ctrl});target.dispatchEvent(event);return event.defaultPrevented;};
 function drag(dx,dy=0,target=page()){
  for(const [kind,x,y] of [['pointerdown',400,450],['pointermove',400+dx,450+dy],['pointerup',400+dx,450+dy]])target.dispatchEvent(new PointerEvent(kind,{bubbles:true,cancelable:true,pointerId:77,isPrimary:true,pointerType:'mouse',button:0,clientX:x,clientY:y}));
 }
-document.querySelector('#run').onclick=async()=>{
- document.querySelector('#run').disabled=true;
+async function pdf(dialog){
+ const link=dialog.querySelector('a.overlay-download');
+ check('PDF link is enabled and downloadable',link&&link.hasAttribute('download')&&link.getAttribute('aria-disabled')!=='true'&&!!link.href);
+ const response=await fetch(link.href);const bytes=new Uint8Array(await response.arrayBuffer());
+ check('PDF asset is available',response.ok&&String.fromCharCode(...bytes.slice(0,5))==='%PDF-',{status:response.status,bytes:bytes.length});
+}
+run.onclick=async()=>{
+ run.disabled=true;run.dataset.status='running';rows.length=0;results.textContent='[]';
  try{
- for(let i=0;i<60&&document.querySelector('.onboarding-root');i++)await wait(200);
- const rect=frame().getBoundingClientRect(),top=header().top;
+ check('Desktop viewport selected',matchMedia('(min-width:1101px)').matches);
+ for(let i=0;i<150&&document.querySelector('.onboarding-root');i++)await wait(200);
+ check('Info is visible',about());
+ const frame=document.querySelector('.desktop-section-viewport'), rect=frame.getBoundingClientRect(),top=document.querySelector('.topbar').getBoundingClientRect().top;
  check('Stage reaches browser edges',Math.abs(rect.left)<1&&Math.abs(rect.right-innerWidth)<1,rect.toJSON());
- check('Vertical wheel remains native',!wheel(2,120)&&about());
- check('Diagonal wheel stays Info',!wheel(80,70)&&about());
- check('Pinch zoom stays native',!wheel(150,0,page(),true)&&about());
- wheel(150,0,page().querySelector('.collage-panel'));check('Nested collage owns horizontal wheel',about());
- drag(-260,0,page().querySelector('.collage-panel'));await wait(80);check('Nested collage owns mouse drag',about());
- wheel(120);await wait(110);
- const pages=[...document.querySelectorAll('.desktop-section-page')].map(el=>({hidden:el.getAttribute('aria-hidden'),x:el.getBoundingClientRect().x,width:el.getBoundingClientRect().width}));
- check('Full browser width horizontal animation',pages.length===2&&pages.some(p=>p.hidden==='true'&&p.x<0)&&pages.some(p=>!p.hidden&&p.x>0)&&pages.every(p=>Math.abs(p.width-innerWidth)<1),pages);
- check('Header stays static during animation',header().top===top,header().toJSON());
- for(let i=0;i<12;i++){wheel(120);await wait(50);}
- check('Wheel inertia advances only one section',cases());
+ check('Vertical and zoom wheel remain native',!wheel(2,120)&&!wheel(150,0,page(),true));
+ wheel(150);drag(-260);drag(260);await wait(300);
+ check('Horizontal wheel and mouse drag do not navigate',about()&&document.querySelectorAll('.desktop-section-page').length===1);
+ wheel(150,0,page().querySelector('.collage-panel'));drag(-260,0,page().querySelector('.collage-panel'));await wait(100);
+ check('Nested collage input stays within Info',about());
+ nav()[1].click();await wait(350);
+ check('Cases button opens one page',cases()&&document.querySelectorAll('.desktop-section-page').length===1);
+ check('Header remains stationary',document.querySelector('.topbar').getBoundingClientRect().top===top);
  const scale=document.querySelector('.app-shell').getBoundingClientRect().width/1280;
- const card=page().querySelector('.case-deck').getBoundingClientRect();
- const port=page().querySelector('.case-deck__scrollport').getBoundingClientRect();
- check('Case geometry preserved',Math.abs(card.height-668*scale)<1,card.toJSON());
- check('Case clipping reaches viewport bottom',Math.abs(port.bottom-innerHeight)<2,port.toJSON());
- check('Vertical case wheel remains native',!wheel(1,120));
- await wait(450);wheel(120);await wait(450);check('Cases to Resume',resume());
- check('Resume header tab is active',document.querySelector('.primary-nav button[aria-current="page"]')?.getAttribute('aria-label')?.includes('резюме'));
- wheel(-120);await wait(450);check('Resume to Cases',cases());
- drag(260);await wait(450);check('Mouse drag Cases to Info',about());
- drag(-20);await wait(80);check('Short mouse drag stays Info',about());
- drag(-260,220);await wait(80);check('Vertical diagonal drag stays Info',about());
- await wait(450);
- document.querySelector('.primary-nav button:nth-child(2)').click();await wait(80);
- check('Header button stays instantaneous',cases()&&Math.abs(page().getBoundingClientRect().x)<1&&document.querySelectorAll('.desktop-section-page').length===1);
- document.querySelector('.primary-nav button:nth-child(3)').click();await wait(80);check('Resume button keeps dialog',!!document.querySelector('dialog.overlay-backdrop[open]'));
- wheel(-150);await wait(450);document.querySelector('[data-primary-resume-close]').click();await wait(80);check('Modal blocks section gestures',cases());
- check('No horizontal overflow',document.documentElement.scrollWidth===innerWidth);
- document.querySelector('#run').textContent='PASS: '+rows.length+' checks';
- }catch(error){document.querySelector('#run').textContent='FAIL: '+error.message;}
+ const card=page().querySelector('.case-deck').getBoundingClientRect(),port=page().querySelector('.case-deck__scrollport');
+ check('Case geometry preserved',Math.abs(card.height-668*scale)<2,card.toJSON());
+ check('Case clipping reaches viewport bottom',Math.abs(port.getBoundingClientRect().bottom-innerHeight)<2,port.getBoundingClientRect().toJSON());
+ check('Case scrollport supports vertical scrolling',getComputedStyle(port).overflowY==='auto'&&port.scrollHeight>port.clientHeight);
+ wheel(150,0,port);drag(-260,0,port);await wait(250);
+ check('Horizontal input cannot leave cases',cases()&&!document.querySelector('dialog.overlay-backdrop[open]'));
+ port.scrollTop=page().querySelector('.case-deck').clientHeight;await wait(900);
+ check('Vertical case scroll changes active case',port.scrollTop>0&&page().querySelector('.case-deck__layer[aria-hidden="false"]')?.dataset.case==='spirit',{scrollTop:port.scrollTop});
+ port.scrollTop=0;await wait(900);
+ nav()[2].focus();nav()[2].click();await wait(550);
+ let dialog=document.querySelector('dialog.overlay-backdrop--resume[open]');
+ check('Resume opens as a modal',!!dialog);
+ await pdf(dialog);
+ dialog.scrollTop=dialog.scrollHeight/2;await wait(100);
+ check('Resume scrolls vertically',dialog.scrollTop>0);
+ dialog.querySelector('[data-primary-resume-close]').click();await wait(500);
+ check('Closing restores resume button focus',!document.querySelector('dialog.overlay-backdrop[open]')&&document.activeElement===nav()[2]);
+ nav()[0].click();await wait(350);check('Info button returns to Info',about());
+ check('No horizontal document overflow',document.documentElement.scrollWidth===innerWidth);
+ run.dataset.status='passed';run.textContent='PASS: '+rows.length+' checks';
+ }catch(error){run.dataset.status='failed';run.textContent='FAIL: '+error.message;if(!rows.some(row=>!row.pass))rows.push({label:error.message,pass:false});results.textContent=JSON.stringify(rows,null,2);}
 };
 </script></body></html>

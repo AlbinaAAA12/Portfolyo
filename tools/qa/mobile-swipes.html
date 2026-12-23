@@ -1,52 +1,67 @@
-<!doctype html><html><head><title>Mobile section swipe checks</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
-<div id="root"></div><button id="run" style="position:fixed;bottom:0;right:0;z-index:9000">Run swipe checks</button><pre id="results" style="position:fixed;bottom:28px;right:0;z-index:9000;background:white;max-height:30vh;overflow:auto;font-size:10px"></pre>
+<!doctype html><html><head><title>Mobile section navigation checks</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<div id="root"></div><button id="run" data-status="idle" style="position:fixed;bottom:0;right:0;z-index:9000">Run mobile checks</button><pre id="results" style="position:fixed;bottom:28px;right:0;z-index:9000;background:white;max-height:30vh;overflow:auto;font-size:10px"></pre>
 <script type="module">
-// Local Vite-only integration fixture. Synthetic touches test routing and motion;
-// native touch scrolling/browser edge gestures still need a physical phone.
+// Synthetic pointers check section routing. Native touch scrolling needs a physical device.
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from '/src/App.tsx';
 import '/src/main.css';
 ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
-const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
-const rows=[];
-const check=(label,condition,data)=>{rows.push({label,pass:!!condition,data});document.querySelector('#results').textContent=JSON.stringify(rows,null,2);if(!condition)throw Error(label);};
-const page=()=>document.querySelector('.mobile-section-page:not([aria-hidden])');
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const run=document.querySelector('#run'), results=document.querySelector('#results'), rows=[];
+const check=(label,condition,data)=>{rows.push({label,pass:!!condition,data});results.textContent=JSON.stringify(rows,null,2);if(!condition)throw Error(label);};
+const page=()=>document.querySelector('.mobile-section-page');
+const about=()=>!!page()?.querySelector('.about-layout');
+const casePage=()=>!!page()?.querySelector('.case-layout');
+const menu=()=>document.querySelector('.mobile-navigation-dialog');
+const trigger=()=>document.querySelector('.mobile-menu-trigger');
 function gesture(dx,dy=0,type='touch',cancel=false){
- const el=page(); const x=innerWidth/2,y=300;
- for(const [kind,px,py] of [['pointerdown',x,y],['pointermove',x+dx,y+dy],[cancel?'pointercancel':'pointerup',x+dx,y+dy]])el.dispatchEvent(new PointerEvent(kind,{bubbles:true,pointerId:42,isPrimary:true,pointerType:type,clientX:px,clientY:py}));
+ const el=page(),x=innerWidth/2,y=300;
+ for(const [kind,px,py] of [['pointerdown',x,y],['pointermove',x+dx,y+dy],[cancel?'pointercancel':'pointerup',x+dx,y+dy]])el.dispatchEvent(new PointerEvent(kind,{bubbles:true,cancelable:true,pointerId:42,isPrimary:true,pointerType:type,button:0,clientX:px,clientY:py}));
 }
-document.querySelector('#run').onclick=async()=>{
- document.querySelector('#run').disabled=true;
+run.onclick=async()=>{
+ run.disabled=true;run.dataset.status='running';rows.length=0;results.textContent='[]';
  try{
- for(let i=0;i<60&&document.querySelector('.onboarding-root');i++)await wait(200);
+ check('Mobile viewport selected',matchMedia('(max-width:1100px)').matches);
+ for(let i=0;i<150&&document.querySelector('.onboarding-root');i++)await wait(200);
+ check('Info is visible',about());
+ const rect=document.querySelector('.mobile-section-viewport').getBoundingClientRect();
  const header=()=>document.querySelector('.mobile-utility-row').getBoundingClientRect();
- let rect=document.querySelector('.mobile-section-viewport').getBoundingClientRect();
- check('Stage covers browser edges',Math.abs(rect.left)<1&&Math.abs(rect.right-innerWidth)<1,rect.toJSON());
  const top=header().top;
- gesture(0,140);await wait(80);check('Vertical drag keeps Info',!!page().querySelector('.about-layout'));
- gesture(-20);await wait(80);check('Short drag keeps Info',!!page().querySelector('.about-layout'));
- gesture(-170,0,'mouse');await wait(80);check('Mouse drag keeps Info',!!page().querySelector('.about-layout'));
- gesture(-170,0,'touch',true);await wait(80);check('Canceled touch keeps Info',!!page().querySelector('.about-layout'));
- gesture(-170);await wait(110);
- const pages=[...document.querySelectorAll('.mobile-section-page')].map(el=>({hidden:el.getAttribute('aria-hidden'),x:el.getBoundingClientRect().x,width:el.getBoundingClientRect().width}));
- check('Both pages slide across full viewport',pages.length===2&&pages.some(p=>p.hidden==='true'&&p.x<0)&&pages.some(p=>!p.hidden&&p.x>0)&&pages.every(p=>p.width===innerWidth),pages);
- check('Header does not move',header().top===top,header().toJSON());
- await wait(450);check('Info to Cases',!!page().querySelector('.case-layout')&&document.querySelectorAll('.mobile-section-page').length===1);
- gesture(-170);await wait(450);check('Cases to Resume',!!page().querySelector('.overlay-resume'));
- gesture(-170);await wait(450);check('End of sections stays Resume',!!page().querySelector('.overlay-resume'));
- page().querySelector('[data-primary-resume-close]').click();await wait(70);check('Inline Resume waits for curtain dismissal',!!page().querySelector('.overlay-resume--dismissing'));
- await wait(420);check('Inline Resume returns to Cases',!!page().querySelector('.case-layout'));
- gesture(-170);await wait(450);check('Inline Resume can reopen',!!page().querySelector('.overlay-resume'));
- gesture(170);await wait(450);check('Resume to Cases',!!page().querySelector('.case-layout'));
- gesture(170);await wait(450);check('Cases to Info',!!page().querySelector('.about-layout'));
- gesture(170);await wait(450);check('Start of sections stays Info',!!page().querySelector('.about-layout'));
- page().querySelector('.profile-resume').click();await wait(80);check('Resume button keeps modal behavior',!!document.querySelector('dialog.overlay-backdrop[open]'));
- check('Button does not slide page',page().getBoundingClientRect().x===0);
- document.querySelector('[data-primary-resume-close]').click();await wait(420);
- check('Modal closes',!document.querySelector('dialog.overlay-backdrop[open]'));
- check('No horizontal page overflow',document.documentElement.scrollWidth===innerWidth);
- document.querySelector('#run').textContent='PASS: '+rows.length+' checks';
- }catch(error){document.querySelector('#run').textContent='FAIL: '+error.message;}
+ check('Stage covers browser edges',Math.abs(rect.left)<1&&Math.abs(rect.right-innerWidth)<1,rect.toJSON());
+ gesture(0,140);gesture(-170);gesture(170);gesture(-170,0,'mouse');gesture(-170,0,'touch',true);await wait(300);
+ check('Horizontal, vertical, mouse and canceled gestures do not navigate',about()&&document.querySelectorAll('.mobile-section-page').length===1);
+ trigger().click();await wait(100);
+ check('Menu opens',menu().open);
+ menu().querySelectorAll('.mobile-navigation-project')[1].click();await wait(350);
+ check('Menu button opens selected case',casePage()&&!!page().querySelector('.case-description--spirit')&&!menu().open);
+ check('One page and stationary header',document.querySelectorAll('.mobile-section-page').length===1&&header().top===top);
+ check('No horizontal page offset after transition',Math.abs(page().getBoundingClientRect().left)<1);
+ gesture(-170);gesture(170);await wait(300);
+ check('Case swipes do not navigate or open Resume',casePage()&&!document.querySelector('dialog.overlay-backdrop[open]'));
+ check('Case page scrolls vertically',getComputedStyle(page()).overflowY==='auto'&&page().scrollHeight>page().clientHeight);
+ page().scrollTop=page().scrollHeight/2;await wait(100);
+ check('Vertical scroll position changes',page().scrollTop>0,{scrollTop:page().scrollTop});
+ trigger().click();await wait(100);
+ check('Resume available from case menu',menu().open&&!!menu().querySelector('.mobile-navigation-resume'));
+ menu().querySelector('.mobile-navigation-resume').click();await wait(550);
+ let dialog=document.querySelector('dialog.overlay-backdrop--resume[open]');
+ check('Menu closes before Resume opens',!menu().open&&!!dialog);
+ const link=dialog.querySelector('a.overlay-download');
+ check('PDF download enabled',link&&link.hasAttribute('download')&&link.getAttribute('aria-disabled')!=='true');
+ const response=await fetch(link.href),bytes=new Uint8Array(await response.arrayBuffer());
+ check('PDF asset is available',response.ok&&String.fromCharCode(...bytes.slice(0,5))==='%PDF-',{status:response.status,bytes:bytes.length});
+ dialog.scrollTop=dialog.scrollHeight/2;await wait(100);check('Resume scrolls vertically',dialog.scrollTop>0);
+ dialog.querySelector('[data-primary-resume-close]').click();await wait(500);
+ check('Resume closes and focus returns to menu trigger',!document.querySelector('dialog.overlay-backdrop[open]')&&document.activeElement===trigger());
+ document.querySelector('.mobile-back-control').click();await wait(350);
+ check('All cases button returns to projects on Info',about()&&!!page().querySelector('#mobile-projects'));
+ page().querySelector('.profile-resume').focus();page().querySelector('.profile-resume').click();await wait(550);
+ check('Profile Resume opens the same modal',!!document.querySelector('dialog.overlay-backdrop--resume[open]'));
+ document.querySelector('[data-primary-resume-close]').click();await wait(500);
+ check('Profile button regains focus',document.activeElement===page().querySelector('.profile-resume'));
+ check('No horizontal document overflow',document.documentElement.scrollWidth===innerWidth);
+ run.dataset.status='passed';run.textContent='PASS: '+rows.length+' checks';
+ }catch(error){run.dataset.status='failed';run.textContent='FAIL: '+error.message;if(!rows.some(row=>!row.pass))rows.push({label:error.message,pass:false});results.textContent=JSON.stringify(rows,null,2);}
 };
 </script></body></html>

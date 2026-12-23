@@ -8,9 +8,8 @@ import { PreviewParallax } from './components/media/PreviewParallax';
 import InteractivePortrait from './components/main/InteractivePortrait';
 import { NoOrphans, prepareTypography } from './lib/typography';
 import { LocaleBlock, LocaleText } from './components/text/LocaleText';
-import PortfolioOverlays, { Resume } from './components/overlays/PortfolioOverlays';
+import PortfolioOverlays from './components/overlays/PortfolioOverlays';
 import Onboarding from './components/onboarding/Onboarding';
-import TestimonialSlider from './components/main/TestimonialSlider';
 import CaseRail from './components/main/CaseRail';
 import ProjectCollage from './components/main/ProjectCollage';
 import { useCompactLayout } from './lib/useCompactLayout';
@@ -25,17 +24,13 @@ import type { VideoKey } from './lib/media';
 type Screen = 'about' | CaseId;
 type OverlayKind = 'resume' | 'case' | null;
 
-// Temporarily pause all public resume entry points; restore by setting this to true.
-const resumeEnabled: boolean = false;
-
 const caseOrder: CaseId[] = ['mozglab', 'spirit', 'future', 'veritas'];
 
 const copy = prepareTypography({
   ru: {
     navAbout: 'Инфа', navCases: 'Кейсы', navResume: 'Резюме', aboutAria: 'Обо мне', casesAria: 'Открыть кейсы', resumeAria: 'Открыть резюме',
     greeting: 'Привет! Я продуктовый и веб дизайнер с 2+\u00a0годами опыта проектирования сложных веб-сценариев для EdTech и FinTech',
-    quote: '“Lorem ipsum dolor sit amet consectetur. Pellentesque pretium ut enim at elementum. Eget tortor tempor elementum amet nisi amet vel gravida sed. Ipsum maecenas nec nunc duis morbi non. Lectus sit dolor semper bibendum diam libero.”',
-    designer: 'Дизайнер', contactTelegram: 'тг', contactEmail: 'почта', profileName: 'Альбина Тимофеева', testimonialName: 'Кристина', soon: 'Совсем скоро, оформляю', more: 'Больше', moreSoon: 'Больше скоро', onRequest: 'По запросу',
+    designer: 'Дизайнер', contactTelegram: 'тг', contactEmail: 'почта', profileName: 'Альбина Тимофеева', soon: 'Совсем скоро, оформляю', more: 'Больше', moreSoon: 'Больше скоро', onRequest: 'По запросу',
     loading: 'Макеты проекта', togglePreview: 'Макеты', toggleDescription: 'Описание',
     cases: {
     spirit: { name: 'Spirit LBaaS', meta: 'Т-БАНК', description: 'Внутренняя PaaS-платформа, в которой разработчики настраивают публикацию приложений. Я переработала сценарий настройки маршрутов и спроектировала интерфейс ограничения запросов. Изменения вышли в прод', tags: ['PaaS', 'DevEx', 'B2E', 'Web', 'FinTech'] },
@@ -47,8 +42,7 @@ const copy = prepareTypography({
   en: {
     navAbout: 'Info', navCases: 'Case', navResume: 'Resume', aboutAria: 'About me', casesAria: 'Open cases', resumeAria: 'Open resume',
     greeting: 'Hi! I’m a product and web designer with 2+ years of experience designing complex web experiences for EdTech and FinTech',
-    quote: '“Lorem ipsum dolor sit amet consectetur. Pellentesque pretium ut enim at elementum. Eget tortor tempor elementum amet nisi amet vel gravida sed. Ipsum maecenas nec nunc duis morbi non. Lectus sit dolor semper bibendum diam libero.”',
-    designer: 'Designer', contactTelegram: 'telegram', contactEmail: 'email', profileName: 'Albina Timofeeva', testimonialName: 'Kristina', soon: 'Coming soon — putting the case study together', more: 'More', moreSoon: 'More soon', onRequest: 'On request',
+    designer: 'Designer', contactTelegram: 'telegram', contactEmail: 'email', profileName: 'Albina Timofeeva', soon: 'Coming soon — putting the case study together', more: 'More', moreSoon: 'More soon', onRequest: 'On request',
     loading: 'Project mockups', togglePreview: 'Previews', toggleDescription: 'Details',
     cases: {
     spirit: { name: 'Spirit LBaaS', meta: 'T-BANK', description: 'An internal PaaS platform where developers configure application deployment. I redesigned the route configuration flow and designed the rate limiting interface. The changes went live', tags: ['PaaS', 'DevEx', 'B2E', 'Web', 'FinTech'] },
@@ -62,32 +56,9 @@ const copy = prepareTypography({
 function ResumeButton({ locale, className, onOpen, children }: {
   locale: Locale; className: string; onOpen: () => void; children: ReactNode;
 }) {
-  const [hintVisible, setHintVisible] = useState(false);
-  const tooltipId = useId();
-  const hideHint = () => setHintVisible(false);
-  useEffect(() => {
-    if (!hintVisible) return;
-    window.addEventListener('resize', hideHint);
-    window.addEventListener('scroll', hideHint, true);
-    const dismiss = (event: PointerEvent) => {
-      if (!(event.target instanceof Element) || !event.target.closest('[data-resume-control]')) hideHint();
-    };
-    document.addEventListener('pointerdown', dismiss);
-    return () => {
-      window.removeEventListener('resize', hideHint);
-      window.removeEventListener('scroll', hideHint, true);
-      document.removeEventListener('pointerdown', dismiss);
-    };
-  }, [hintVisible]);
   return <button type="button" className={`${className} resume-control`} data-resume-control
-    aria-label={locale === 'ru' ? 'Резюме' : 'Resume'} aria-disabled={!resumeEnabled || undefined}
-    aria-describedby={hintVisible ? tooltipId : undefined} data-hint={hintVisible ? 'true' : 'false'}
-    onClick={() => { if (resumeEnabled) onOpen(); else setHintVisible(true); }}
-    onMouseEnter={() => { if (!resumeEnabled) setHintVisible(true); }} onMouseLeave={hideHint}
-    onFocus={() => { if (!resumeEnabled) setHintVisible(true); }} onBlur={hideHint}
-    onKeyDown={(event) => { if (event.key === 'Escape') { hideHint(); event.stopPropagation(); } }}>
+    aria-label={locale === 'ru' ? 'Открыть резюме' : 'Open resume'} onClick={onOpen}>
     {children}
-    {hintVisible && <span className="tooltip" id={tooltipId} role="tooltip"><LocaleText text={locale === 'ru' ? 'Резюме временно недоступно' : 'Resume temporarily unavailable'} locale={locale} /></span>}
   </button>;
 }
 
@@ -130,7 +101,6 @@ function About({ locale, playbackEnabled, compact, titleRef, onCase, onResume }:
           <p className="intro"><LocaleBlock locale={locale}><NoOrphans>{t.greeting}</NoOrphans></LocaleBlock></p>
         </div>
         {compact && <div className="profile-actions"><div className="contact-links"><a href="https://t.me/Timofeeva_Albina" target="_blank" rel="noreferrer"><LocaleText text={t.contactTelegram} locale={locale} /></a><a href="mailto:albinatimofeeva11@gmail.com"><LocaleText text={t.contactEmail} locale={locale} /></a></div><ResumeButton className="profile-resume" locale={locale} onOpen={onResume}><LocaleText text={t.navResume} locale={locale} /></ResumeButton></div>}
-        {!compact && <TestimonialSlider locale={locale} name={t.testimonialName} />}
       </section>
       {compact ? <section id="mobile-projects" className="mobile-projects" aria-label={locale === 'ru' ? 'Кейсы' : 'Cases'} tabIndex={-1}>
         <div className="mobile-project-grid">{mobileProjects.map(({ id, file, media, ratio }) => <button className="mobile-project-card" type="button" key={id} aria-label={`${locale === 'ru' ? 'Открыть кейс' : 'Open case'}: ${t.cases[id].name}`} onClick={() => onCase(id)}>
@@ -140,7 +110,6 @@ function About({ locale, playbackEnabled, compact, titleRef, onCase, onResume }:
           </PreviewParallax>
         </button>)}</div>
       </section> : <ProjectCollage projects={projects} locale={locale} caseName={(id) => t.cases[id].name} onCase={onCase} playbackEnabled={playbackEnabled} />}
-      {compact && <TestimonialSlider locale={locale} name={t.testimonialName} />}
     </main>
     {compact ? <MobileBrandMarquee locale={locale} onCase={onCase} /> : <BrandStrip locale={locale} onCase={onCase} />}
   </>;
@@ -268,8 +237,6 @@ export default function App() {
   const [desktopRequest, setDesktopRequest] = useState<{ id: CaseId; revision: number }>({ id: 'mozglab', revision: 0 });
   const desktopProgress = useMotionValue(0);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [swipeResume, setSwipeResume] = useState(false);
-  const [swipeDirection, setSwipeDirection] = useState(0);
   const compact = useCompactLayout();
   const viewportRef = useRef<HTMLDivElement>(null);
   const mobileScrollRef = useRef<HTMLDivElement>(null);
@@ -278,7 +245,7 @@ export default function App() {
   const pendingFocus = useRef<'case' | 'about' | 'projects' | null>(null);
   const overlayReturnFocus = useRef<HTMLElement | null>(null);
   const previousScreen = useRef<Screen>(screen);
-  const swipeSoundIndex = useRef(0);
+  const navigationSoundIndex = useRef(0);
   useEffect(() => mountUiSounds(), []);
   useEffect(() => {
     const onEscape = (event: KeyboardEvent) => {
@@ -310,8 +277,6 @@ export default function App() {
     return () => observer.disconnect();
   }, []);
   const navigate = (target: Screen, focus: 'case' | 'about' | 'projects' | null = null) => {
-    setSwipeDirection(0);
-    setSwipeResume(false);
     pendingFocus.current = focus;
     setNavigationRevision((revision) => revision + 1);
     if (!compact && target !== 'about') setDesktopRequest((previous) => ({ id: target, revision: previous.revision + 1 }));
@@ -328,9 +293,6 @@ export default function App() {
     else navigate(screen === 'about' ? caseOrder[0] : caseOrder[(caseOrder.indexOf(screen) + 1) % caseOrder.length], null);
   };
   const openResume = () => {
-    if (!resumeEnabled) return;
-    setSwipeDirection(0);
-    setSwipeResume(false);
     overlayReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setOverlay('resume');
   };
@@ -339,25 +301,11 @@ export default function App() {
     setOverlay(null);
     requestAnimationFrame(() => overlayReturnFocus.current?.focus({ preventScroll: true }));
   };
-  const playSwipeSound = () => {
+  const playNavigationSound = () => {
     const sounds: UiSound[] = ['swipe_01', 'swipe_02', 'swipe_03'];
-    const sound = sounds[swipeSoundIndex.current % sounds.length];
-    swipeSoundIndex.current += 1;
+    const sound = sounds[navigationSoundIndex.current % sounds.length];
+    navigationSoundIndex.current += 1;
     playUiSound(sound);
-  };
-  const swipeSection = (direction: -1 | 1) => {
-    if (overlay || onboarding || menuOpen) return;
-    const current = swipeResume ? 2 : screen === 'about' ? 0 : 1;
-    const next = current + direction;
-    if (next < 0 || next > (resumeEnabled ? 2 : 1)) return;
-    playSwipeSound();
-    setSwipeDirection(direction);
-    pendingFocus.current = null;
-    if (next === 2) setSwipeResume(true);
-    else {
-      setSwipeResume(false);
-      setScreen(next === 0 ? 'about' : screen === 'about' ? caseOrder[0] : screen);
-    }
   };
   const handleUiClick = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || !event.nativeEvent.isTrusted) return;
@@ -374,7 +322,7 @@ export default function App() {
     if (control.matches('.mobile-menu-trigger')) { playUiSound(menuOpen ? 'transition_down' : 'transition_up'); return; }
     if (control.matches('.more-button--mozglab')) { playUiSound('transition_up'); return; }
     if (control.matches('.more-button')) return;
-    if (control.matches('.nav-pill:not(.resume-control), .mobile-back-control, .mobile-project-card, .mobile-navigation-project, .project-collage-hit, .rail-collapsed, .rail-item, .project-rail__compact, .project-rail__item, .case-next-link')) { playSwipeSound(); return; }
+    if (control.matches('.nav-pill:not(.resume-control), .mobile-back-control, .mobile-project-card, .mobile-navigation-project, .project-collage-hit, .rail-collapsed, .rail-item, .project-rail__compact, .project-rail__item, .case-next-link')) { playNavigationSound(); return; }
     playUiSound('button');
   };
   useEffect(() => {
@@ -399,9 +347,9 @@ export default function App() {
   return <div className={`scene-viewport${overlay || onboarding || menuOpen ? ' is-scroll-locked' : ''}`} ref={viewportRef} style={{ '--scene-scale': sceneScale } as CSSProperties} onClick={handleUiClick}>
     <div className={`app-shell${!compact && screen !== 'about' ? ' app-shell--cases' : ''}`} lang={locale}>
     <div className="app-content">
-      {compact ? <MobileNavigation menuOpen={menuOpen} onMenuOpenChange={setMenuOpen} screen={screen} locale={locale} setLocale={setLocale} caseNames={{ mozglab: copy[locale].cases.mozglab.name, spirit: copy[locale].cases.spirit.name, future: copy[locale].cases.future.name, veritas: copy[locale].cases.veritas.name }} onProjects={showCases} onCase={(id) => navigate(id, 'case')} /> : <Header locale={locale} setLocale={setLocale} screen={swipeResume ? 'resume' : screen} onAbout={showAbout} onCases={showCases} onResume={openResume} />}
-      <SectionPager desktop={!compact} page={swipeResume ? 'resume' : compact ? screen : screen === 'about' ? 'about' : 'cases'} direction={swipeDirection} disabled={Boolean(overlay || onboarding || menuOpen)} scrollRef={mobileScrollRef} onSwipe={swipeSection}>
-        {resumeEnabled && swipeResume ? <Resume locale={locale} animateDismiss={compact} close={() => { setSwipeDirection(0); setSwipeResume(false); }} showStickyClose={false} /> : screen === 'about' ? <About locale={locale} playbackEnabled={!onboarding} compact={compact} titleRef={(node) => { aboutTitleRef.current = node; }} onCase={(id) => navigate(id, 'case')} onResume={openResume} /> : compact ? <CasePage key={screen} id={screen} locale={locale} compact titleRef={(node) => { caseTitleRef.current = node; }} onMore={(target) => {
+      {compact ? <MobileNavigation menuOpen={menuOpen} onMenuOpenChange={setMenuOpen} screen={screen} locale={locale} setLocale={setLocale} caseNames={{ mozglab: copy[locale].cases.mozglab.name, spirit: copy[locale].cases.spirit.name, future: copy[locale].cases.future.name, veritas: copy[locale].cases.veritas.name }} onProjects={showCases} onCase={(id) => navigate(id, 'case')} onResume={openResume} /> : <Header locale={locale} setLocale={setLocale} screen={overlay === 'resume' ? 'resume' : screen} onAbout={showAbout} onCases={showCases} onResume={openResume} />}
+      <SectionPager desktop={!compact} page={compact ? screen : screen === 'about' ? 'about' : 'cases'} disabled={Boolean(overlay || onboarding || menuOpen)} scrollRef={mobileScrollRef}>
+        {screen === 'about' ? <About locale={locale} playbackEnabled={!onboarding} compact={compact} titleRef={(node) => { aboutTitleRef.current = node; }} onCase={(id) => navigate(id, 'case')} onResume={openResume} /> : compact ? <CasePage key={screen} id={screen} locale={locale} compact titleRef={(node) => { caseTitleRef.current = node; }} onMore={(target) => {
         if (screen === 'mozglab' && target === undefined) {
           overlayReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           setOverlay('case');
@@ -414,8 +362,8 @@ export default function App() {
       }} />} />}
       </SectionPager>
     </div>
-    {screen !== 'about' && !compact && !swipeResume && <CaseRail locale={locale} active={screen} progress={desktopProgress} onSelect={(id) => navigate(id)} />}
-    <PortfolioOverlays kind={!resumeEnabled && overlay === 'resume' ? null : overlay} locale={locale} onClose={closeOverlay} />
+    {screen !== 'about' && !compact && <CaseRail locale={locale} active={screen} progress={desktopProgress} onSelect={(id) => navigate(id)} />}
+    <PortfolioOverlays kind={overlay} locale={locale} onClose={closeOverlay} />
     {onboarding && <Onboarding locale={locale} onComplete={() => setOnboarding(false)} />}
     </div>
   </div>;

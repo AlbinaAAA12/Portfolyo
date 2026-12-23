@@ -15,6 +15,7 @@ type Props = {
   caseNames: Record<CaseId, string>;
   onProjects: () => void;
   onCase: (id: CaseId) => void;
+  onResume: () => void;
 };
 
 const projects: Array<{ id: CaseId; image: string }> = [
@@ -24,7 +25,7 @@ const projects: Array<{ id: CaseId; image: string }> = [
   { id: 'veritas', image: 'card-veritas-landing.png' },
 ];
 
-export default function MobileNavigation({ menuOpen, onMenuOpenChange, screen, locale, setLocale, caseNames, onProjects, onCase }: Props) {
+export default function MobileNavigation({ menuOpen, onMenuOpenChange, screen, locale, setLocale, caseNames, onProjects, onCase, onResume }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const isCase = screen !== 'about';
@@ -57,6 +58,10 @@ export default function MobileNavigation({ menuOpen, onMenuOpenChange, screen, l
       }
     }}>
       <div className="mobile-navigation-content">
+        <button className="mobile-navigation-resume resume-control" type="button" onClick={() => closeAndSelect(() => {
+          menuTriggerRef.current?.focus({ preventScroll: true });
+          onResume();
+        })}><LocaleText text={locale === 'ru' ? 'Резюме' : 'Resume'} locale={locale} /></button>
         <div className="mobile-navigation-projects" aria-label={locale === 'ru' ? 'Проекты' : 'Projects'}>
           {projects.map(({ id, image }) => <button className="mobile-navigation-project" type="button" key={id} aria-current={screen === id ? 'page' : undefined} onClick={() => closeAndSelect(() => onCase(id))}>
             <PreviewParallax className="mobile-navigation-preview"><img src={asset(`figma/${image}`)} alt="" /></PreviewParallax><span><LocaleText text={caseNames[id]} locale={locale} /></span>
