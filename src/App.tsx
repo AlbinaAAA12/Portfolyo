@@ -6,6 +6,7 @@ import { asset } from './lib/assets';
 import { ProjectMedia } from './components/media/ProjectMedia';
 import { PreviewParallax } from './components/media/PreviewParallax';
 import InteractivePortrait from './components/main/InteractivePortrait';
+import AlbinaMascot from './components/main/AlbinaMascot';
 import { NoOrphans, prepareTypography } from './lib/typography';
 import { LocaleBlock, LocaleText } from './components/text/LocaleText';
 import PortfolioOverlays from './components/overlays/PortfolioOverlays';
@@ -100,6 +101,7 @@ function About({ locale, playbackEnabled, compact, titleRef, onCase, onResume }:
           <div className="profile-heading"><InteractivePortrait className="portrait" alt={t.profileName} playbackEnabled={playbackEnabled} /><div className="profile-identity"><h1 ref={titleRef} tabIndex={compact ? -1 : undefined}><LocaleText text={t.profileName} locale={locale} /></h1>{!compact && <div className="contact-links"><a href="https://t.me/Timofeeva_Albina" target="_blank" rel="noreferrer"><LocaleText text={t.contactTelegram} locale={locale} /></a><a href="mailto:albinatimofeeva11@gmail.com"><LocaleText text={t.contactEmail} locale={locale} /></a></div>}</div></div>
           <p className="intro"><LocaleBlock locale={locale}><NoOrphans>{t.greeting}</NoOrphans></LocaleBlock></p>
         </div>
+        {!compact && <AlbinaMascot locale={locale} playbackEnabled={playbackEnabled} />}
         {compact && <div className="profile-actions"><div className="contact-links"><a href="https://t.me/Timofeeva_Albina" target="_blank" rel="noreferrer"><LocaleText text={t.contactTelegram} locale={locale} /></a><a href="mailto:albinatimofeeva11@gmail.com"><LocaleText text={t.contactEmail} locale={locale} /></a></div><ResumeButton className="profile-resume" locale={locale} onOpen={onResume}><LocaleText text={t.navResume} locale={locale} /></ResumeButton></div>}
       </section>
       {compact ? <section id="mobile-projects" className="mobile-projects" aria-label={locale === 'ru' ? 'Кейсы' : 'Cases'} tabIndex={-1}>

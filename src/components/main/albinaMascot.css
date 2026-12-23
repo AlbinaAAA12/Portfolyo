@@ -1,0 +1,87 @@
+.mascot-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 16px 0 -16px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mascot-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.mascot-stage [hidden] {
+  display: none;
+}
+
+.mascot-grip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 64px;
+  height: 120px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  transform-origin: top left;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.mascot-grip[data-state="drag"] {
+  cursor: grabbing;
+}
+
+.mascot-grip:focus-visible {
+  outline-offset: -3px;
+}
+
+.mascot-visibility {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #777980;
+  opacity: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: opacity 160ms ease;
+}
+
+.mascot-visibility svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.profile-card:hover .mascot-visibility,
+.profile-card:focus-within .mascot-visibility,
+.mascot-visibility[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.mascot-visibility:hover,
+.mascot-visibility:focus-visible {
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-visibility { transition: none; }
+}
+
+@media (hover: none) {
+  .mascot-visibility { opacity: 1; }
+}
