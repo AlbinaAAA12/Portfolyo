@@ -38,7 +38,10 @@
   cursor: grab;
 }
 
-.mascot-grip[data-state="drag"] {
+.mascot-grip[data-state="drag"],
+.mascot-grip[data-state="grab"],
+.mascot-grip[data-state="lift"],
+.mascot-grip[data-state="hold"] {
   cursor: grabbing;
 }
 

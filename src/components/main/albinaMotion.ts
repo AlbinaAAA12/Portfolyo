@@ -1,410 +1,349 @@
-import type { AlbinaPose } from './drawAlbina'
-import { gait, poses, timings, type BodyPose } from './albinaPoses'
+import { poses, timings, type AlbinaPose, type Chain, type Point } from './albinaPoses'
 
-const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
-const ease = (t: number) => { const u = clamp(t, 0, 1); return u * u * (3 - 2 * u) }
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
-const blendBody = (a: BodyPose, b: BodyPose, t: number): BodyPose => ({
-  hipX: mix(a.hipX, b.hipX, t), hipY: mix(a.hipY, b.hipY, t), tilt: mix(a.tilt, b.tilt, t),
-  elbow: [mix(a.elbow[0], b.elbow[0], t), mix(a.elbow[1], b.elbow[1], t)],
-  wrist: [mix(a.wrist[0], b.wrist[0], t), mix(a.wrist[1], b.wrist[1], t)],
-  left: [mix(a.left[0], b.left[0], t), mix(a.left[1], b.left[1], t), mix(a.left[2], b.left[2], t)],
-  right: [mix(a.right[0], b.right[0], t), mix(a.right[1], b.right[1], t), mix(a.right[2], b.right[2], t)],
+const smooth = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }
+const damp = (a: number, b: number, dt: number, rate = 11) => mix(a, b, 1 - Math.exp(-rate * dt))
+const p = (x: number, y: number): Point => ({ x, y })
+const chain = (root: Point, mid: Point, end: Point, angle = 0): Chain => ({ root, mid, end, angle })
+const chainMix = (a: Chain, b: Chain, t: number): Chain => ({ root: pointMix(a.root, b.root, t), mid: pointMix(a.mid, b.mid, t), end: pointMix(a.end, b.end, t), angle: mix(a.angle, b.angle, t) })
+const pointMix = (a: Point, b: Point, t: number): Point => p(mix(a.x, b.x, t), mix(a.y, b.y, t))
+const blend = (a: AlbinaPose, b: AlbinaPose, t: number): AlbinaPose => ({
+  waist: pointMix(a.waist, b.waist, t), neck: pointMix(a.neck, b.neck, t), head: pointMix(a.head, b.head, t), headTilt: mix(a.headTilt, b.headTilt, t),
+  nearArm: chainMix(a.nearArm, b.nearArm, t), farArm: chainMix(a.farArm, b.farArm, t), nearLeg: chainMix(a.nearLeg, b.nearLeg, t), farLeg: chainMix(a.farLeg, b.farLeg, t),
+  blink: mix(a.blink, b.blink, t), gaze: mix(a.gaze, b.gaze, t), gazeY: mix(a.gazeY, b.gazeY, t), smile: mix(a.smile, b.smile, t), surprise: mix(a.surprise, b.surprise, t), focus: mix(a.focus, b.focus, t),
+  hair: mix(a.hair, b.hair, t), breath: mix(a.breath, b.breath, t), walk: mix(a.walk, b.walk, t), lift: mix(a.lift, b.lift, t), land: mix(a.land, b.land, t), turn: mix(a.turn, b.turn, t), altitude: mix(a.altitude, b.altitude, t),
 })
 
-function gaitAt(phase: number): BodyPose {
-  const frame = ((phase / (Math.PI * 2) * gait.length) % gait.length + gait.length) % gait.length
-  const i = Math.floor(frame), f = frame - i
-  const a = gait[i], b = gait[(i + 1) % gait.length]
-  const body = blendBody(a, b, ease(f))
-  for (const side of ['left', 'right'] as const) {
-    const planted = a[side][1] === b[side][1] && a[side][2] === 0 && b[side][2] === 0
-    const t = planted ? f : ease(f)
-    body[side] = [mix(a[side][0], b[side][0], t), mix(a[side][1], b[side][1], t), mix(a[side][2], b[side][2], t)]
+type State = 'idle' | 'walk' | 'grab' | 'lift' | 'hold' | 'land'
+const pi = Math.PI
+const arc = (v: number) => Math.sin(pi * clamp(v, 0, 1)) ** 2
+
+// Each foot has a succession of world-space contacts. Only the swinging foot
+// may change contacts. The initial and final contacts are the relaxed stance.
+function walkingPose(origin: number, x: number, goal: number, count: number): AlbinaPose {
+  const size = (goal - origin) / count
+  const s = clamp((x - origin) / size, 0, count)
+  const weight = smooth(s / .95) * smooth((count - s) / .95)
+  const beat = Math.cos(pi * s) * Math.sign(size)
+  const bob = (Math.cos(2 * pi * s) - 1) * .75
+  function leg(near: boolean) {
+    const rest = near ? poses.idle.nearLeg : poses.idle.farLeg
+    const first = near === (size > 0) ? 0 : 1
+    const k = first + 2 * Math.floor((s - first) / 2)
+    const v = clamp(s - k, 0, 1)
+    const contact = (step: number) => step < 0 ? origin + rest.end.x :
+      step >= count - 2 ? goal + rest.end.x : origin + size * (step + 1.5) + (near ? -2 : 2)
+    const ankle = p(mix(contact(k - 2), contact(k), smooth(v)) - x, -8.8 - arc(v) * 7.6)
+    const hip = pointMix(rest.root, p(near ? -4 : 5, -57.7 + bob), weight)
+    // Two-link knee solution in the walking plane with a soft extension limit.
+    const dx = ankle.x - hip.x, dy = ankle.y - hip.y
+    const d = Math.max(.01, Math.hypot(dx, dy))
+    const h = Math.sqrt(Math.max(.4, 25.55 ** 2 - (d / 2) ** 2)) * Math.sign(size)
+    const knee = pointMix(rest.mid, p(hip.x + dx / 2 + h * dy / d, hip.y + dy / 2 - h * dx / d), weight)
+    return chain(hip, knee, ankle, .43 * Math.sin(2 * pi * v) * arc(v) * Math.sign(size))
   }
-  return body
+  const swing = (near: boolean) => {
+    const side = near ? -1 : 1
+    const root = p(2 + side * 8, -94 + bob - side * beat * .8)
+    const a = side * (.14 - .45 * beat)
+    const mid = p(root.x + 19 * Math.sin(a), root.y + 19 * Math.cos(a))
+    const b = a + Math.sign(size) * .27
+    return chain(root, mid, p(mid.x + 19 * Math.sin(b), mid.y + 19 * Math.cos(b)), -b)
+  }
+  const upper = blend(poses.idle, {
+    ...poses.idle, waist: p(.95 * beat, -72 + bob), neck: p(2.6, -98 + bob * .77),
+    head: p(3.9, -106 + bob * .68), headTilt: -.023 * beat,
+    nearArm: swing(true), farArm: swing(false), gaze: .64 * Math.sign(size), smile: .34, walk: 1, turn: Math.sign(size),
+  }, weight)
+  return { ...upper, nearLeg: leg(true), farLeg: leg(false) }
+}
+
+// Interpolate the joint angles around the shoulder rather than drawing a
+// straight chord through the head as the wrist moves overhead.
+function reach(from: Chain, to: Chain, t: number): Chain {
+  const segment = (base: Point, a: Point, b: Point, c: Point, d: Point) => {
+    let alpha = Math.atan2(a.x - b.x, b.y - a.y)
+    if (alpha < -pi / 2) alpha += 2 * pi
+    let beta = Math.atan2(c.x - d.x, d.y - c.y)
+    if (beta < -pi / 2) beta += 2 * pi
+    const r = mix(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(d.x - c.x, d.y - c.y), t)
+    const angle = mix(alpha, beta, t)
+    return p(base.x - r * Math.sin(angle), base.y + r * Math.cos(angle))
+  }
+  const root = pointMix(from.root, to.root, t)
+  const mid = segment(root, from.root, from.mid, to.root, to.mid)
+  return chain(root, mid, segment(mid, from.mid, from.end, to.mid, to.end), mix(from.angle, to.angle, t))
 }
 
 export class AlbinaMotion {
-  x = 23
+  x = 20.25
   y: number
   direction = 1
-  state: 'idle' | 'hover' | 'walk' | 'turn' | 'drag' | 'flight' | 'land' = 'idle'
-  pose: AlbinaPose = {
-    phase: 0, walk: 0, blink: 0, gaze: 0, sway: 0, hang: 0,
-    land: 0, reach: 0, handX: -15, handY: -49, turn: 1, body: { ...poses.idle },
-  }
-
+  state: State = 'idle'
+  pose: AlbinaPose = poses.idle
   private width: number
   private height: number
+  private pointer = p(0, 0)
   private over = false
-  private engaged = false
-  private edgeWait = false
-  private pointerX = 0
-  private pointerY = 0
+  private reduced = false
+  private current = poses.idle
+  private startPose = poses.idle
+  private clock = 0
+  private speed = 0
+  private origin = 0
+  private goal = 0
+  private steps = 0
+  private drag = p(0, 0)
+  private start = p(0, 0)
+  private raised = 0
+  private extension = 0
   private vx = 0
   private vy = 0
-  private walkSpeed = 0
-  private phase = 0
-  private flightTime = 0
-  private landTime = 0
-  private blinkIn = 2.7
-  private blinkTime = -1
-  private currentBody: BodyPose = { ...poses.idle }
-  private grabPointerX = 0
-  private grabPointerY = 0
-  private grabX = 0
-  private grabY = 0
-  private dragAge = 0
-  private lastReduced = false
-  private turnTime = 0
-  private releaseLift = 0
-  private flightStart: BodyPose = { ...poses.idle }
-  private grabBody: BodyPose = { ...poses.idle }
-  private jumping = false
-  private walkStartTime = 1
-  private armLift = 0
+  private swing = 0
+  private swingRate = 0
+  private joy = 0
+  private lag = 0
+  private airTime = 0
+  private elapsed = 0
+  private impact = 0
+  private blinkIn = 1.65
+  private automatic = false
 
   constructor(width: number, height: number) {
-    this.width = Math.max(1, width)
-    this.height = Math.max(1, height)
-    this.x = 23
-    this.y = this.height
-    this.pose.body = { ...poses.idle }
+    this.width = width
+    this.height = this.y = height
+    this.x = this.bound(this.x)
   }
 
-  private minX() { return Math.min(23, this.width / 2) }
-  private maxX() { return Math.max(this.minX(), this.width - this.minX()) }
-  private boundX(x: number) { return clamp(x, this.minX(), this.maxX()) }
-  private minY() { return Math.min(131, this.height) }
-  private boundY(y: number) { return clamp(y, this.minY(), this.height) }
+  private bound(x: number, margin = 20.25) {
+    const m = Math.min(margin, this.width / 2)
+    return clamp(x, m, this.width - m)
+  }
 
   resize(width: number, height: number) {
-    const oldHeight = this.height
-    this.width = Math.max(1, width)
-    this.height = Math.max(1, height)
-    this.x = this.boundX(this.x)
-    if (this.state !== 'drag') this.y = this.boundY(this.y + this.height - oldHeight)
-    else this.y = this.boundY(this.y)
+    this.width = width
+    this.y = clamp(this.y + height - this.height, Math.min(140, height), height)
+    this.height = height
+    this.x = this.bound(this.x)
+    if (this.state === 'walk') this.beginWalk()
   }
 
   hover(over: boolean, x: number, y: number) {
-    this.pointerX = x
-    this.pointerY = y
-    const wasOver = this.over
+    this.pointer = p(x, y)
+    if (!over && this.over && this.state === 'idle' && !this.reduced) this.beginWalk()
     this.over = over
-    if (over) {
-      this.engaged = true
-      if (this.state === 'walk' || this.state === 'idle' || this.state === 'turn') {
-        this.state = 'hover'
-        this.walkSpeed = 0
-      }
-    } else if (wasOver && this.state === 'hover') {
-      if (this.edgeWait) {
-        this.direction *= -1
-        this.edgeWait = false
-        this.turnTime = timings.turn
-        this.state = 'turn'
-      } else {
-        this.state = 'walk'
-        this.walkStartTime = 0
-      }
-    }
+  }
+
+  private beginWalk() {
+    this.origin = this.x
+    this.goal = this.bound(this.x > this.width / 2 ? 0 : this.width)
+    const distance = Math.abs(this.goal - this.origin)
+    if (distance < 12) { this.state = 'idle'; return }
+    this.steps = 2 * Math.max(1, Math.round(distance / 46))
+    this.state = 'walk'
+    this.speed = 0
+    this.startPose = this.current
   }
 
   grab(x: number, y: number) {
-    this.pointerX = x
-    this.pointerY = y
     this.over = true
-    this.engaged = true
-    this.state = 'drag'
-    this.walkSpeed = 0
-    this.grabPointerX = x
-    this.grabPointerY = y
-    this.grabX = this.x
-    this.grabY = this.y
-    this.grabBody = { ...this.currentBody }
-    this.dragAge = 0
-    this.armLift = 0
-    this.vx = this.vy = 0
-    this.turnTime = 0
+    this.automatic = false
+    this.startPose = this.current
+    this.start = this.pointer = p(x, y)
+    this.drag = p(this.x, this.height - this.y)
+    this.raised = this.extension = this.joy = this.speed = 0
+    this.vx = this.vy = this.swing = this.swingRate = 0
+    this.state = 'grab'
   }
 
-  move(x: number, y: number) {
-    this.pointerX = x
-    this.pointerY = y
-  }
+  move(x: number, y: number) { this.pointer = p(x, y) }
 
   release() {
-    if (this.state !== 'drag') return
-    this.over = false
-    if (this.lastReduced) {
-      this.y = this.height
-      this.vx = this.vy = 0
-      this.state = 'idle'
-      this.currentBody = blendBody(this.currentBody, poses.recover, 0.15)
-      return
-    }
-    this.state = 'flight'
-    this.flightTime = 0
-    this.releaseLift = this.height - this.y
-    this.flightStart = { ...this.currentBody }
-    this.jumping = false
-    this.vx = clamp(this.vx * 0.22, -24, 24)
-    const lift = Math.max(0, this.height - this.y)
-    this.vy = clamp(this.vy, -Math.sqrt(2 * 420 * Math.max(lift, 9)), -90)
+    if (!this.held()) return
+    this.over = this.automatic = false
+    this.startPose = this.current
+    this.elapsed = 0
+    this.impact = smooth((this.height - this.y) / 6) * smooth(this.extension / .8)
+    this.airTime = Math.sqrt(2 * Math.max(0, this.height - this.y) / timings.gravity)
+    this.vx = clamp(.24 * this.vx, -32, 32)
+    this.vy = 0
+    this.state = 'land'
   }
 
+  private held() { return this.state === 'grab' || this.state === 'lift' || this.state === 'hold' }
+
   jump() {
-    if (this.state === 'drag' || this.state === 'flight') return
-    if (this.lastReduced) return
-    this.state = 'flight'
-    this.flightTime = 0
-    this.releaseLift = 0
-    this.flightStart = { ...this.currentBody }
-    this.jumping = true
-    this.vx = this.direction * 12
-    this.vy = -timings.jumpSpeed * 0.55
+    if (this.reduced || this.held()) return
+    this.grab(this.x, this.y)
+    this.automatic = true
+    this.move(this.x, this.y - 98)
   }
 
   step(dt: number, reduced: boolean) {
     if (!Number.isFinite(dt) || dt <= 0) return
-    this.lastReduced = reduced
-    let remaining = Math.min(dt, 0.15)
-    while (remaining > 0) {
-      const part = Math.min(remaining, 1 / 120)
-      this.advance(part, reduced)
-      remaining -= part
-    }
-  }
-
-  private advance(dt: number, reduced: boolean) {
-    if (reduced && this.state === 'walk') {
-      this.state = 'idle'
-      this.walkSpeed = 0
-    }
-    if (reduced && this.state === 'turn') {
-      this.state = 'hover'
-      this.turnTime = 0
-    }
-    let walk = 0, hang = 0, land = 0, reach = 0
-    let targetBody: BodyPose = this.currentBody
-    if (this.state === 'drag') {
-      this.dragAge += dt
-      const scale = 120 / 1160
-      const dx = this.pointerX - this.grabPointerX
-      const dy = this.pointerY - this.grabPointerY
-      const edgeLift = ease(-dy / 16)
-      const desiredArmLift = ease(-dy / 45)
-      this.armLift += clamp(desiredArmLift - this.armLift, -4 * dt, 3 * dt)
-      const lift = this.armLift
-      const desiredX = this.boundX(this.grabX + dx)
-      const desiredY = this.boundY(this.grabY + dy * 0.65)
-      const oldX = this.x, oldY = this.y
-      const inner = this.direction > 0
-        ? mix(this.minX(), Math.min(this.maxX(), 51), edgeLift)
-        : mix(this.maxX(), Math.max(this.minX(), this.maxX() - 28), edgeLift)
-      const safeX = this.direction > 0 ? Math.max(desiredX, inner) : Math.min(desiredX, inner)
-      this.x += clamp(safeX - this.x, -170 * dt, 170 * dt)
-      this.y += clamp(desiredY - this.y, -190 * dt, 190 * dt)
-      this.x = this.boundX(this.x)
-      this.y = this.boundY(this.y)
-      this.vx = clamp((this.x - oldX) / dt, -130, 130)
-      this.vy = clamp((this.y - oldY) / dt, -190, 190)
-      const shoulder = this.shoulder(this.currentBody)
-      const rawX = 870 + (this.pointerX - this.x) / (scale * this.direction)
-      const rawY = 1207 + (this.pointerY - this.y) / scale
-      let armPose: BodyPose
-      if (lift < 0.34) armPose = blendBody(poses.hover, poses.sweep, lift / 0.34)
-      else if (lift < 0.7) armPose = blendBody(poses.sweep, poses.extend, (lift - 0.34) / 0.36)
-      else armPose = blendBody(poses.extend, poses.reach, (lift - 0.7) / 0.3)
-      const authoredWrist = armPose.wrist
-      const wrist = this.constrainWrist(
-        mix(rawX, authoredWrist[0], lift * 0.8),
-        mix(rawY, authoredWrist[1], lift * 0.8),
-        shoulder,
-      )
-      const poised = blendBody(this.grabBody, armPose, 0.28)
-      const suspended = blendBody(poised, poses.suspended, lift * 0.8)
-      const dynamicPose = { ...suspended, wrist, elbow: this.elbowFor(wrist, shoulder, this.grabBody.elbow) }
-      const edgeReserve = this.direction > 0
-        ? clamp((this.x - this.minX()) / 28, 0, 1)
-        : clamp((this.maxX() - this.x) / 28, 0, 1)
-      const sideGesture = Math.min(Math.abs(dx) / 36, 1) * Math.max(edgeReserve, 0.5)
-      const gesture = ease(Math.max(lift * (0.65 + edgeReserve * 0.35), sideGesture))
-      targetBody = blendBody(this.grabBody, dynamicPose, gesture)
-      reach = clamp(this.dragAge / 0.09, 0, 1)
-      hang = clamp((this.height - this.y) / 18, 0, 1)
-    } else if (this.state === 'flight') {
-      this.flightTime += dt
-      if (reduced) {
+    this.reduced = reduced
+    if (reduced) {
+      if (this.held()) {
+        this.x = this.bound(this.drag.x + this.pointer.x - this.start.x)
+        this.y = this.height - clamp(this.start.y - this.pointer.y, 0, Math.max(0, this.height - 141))
+        this.state = this.y < this.height ? 'hold' : 'grab'
+      } else {
         this.y = this.height
-        this.vx = this.vy = 0
-        this.state = 'land'
-        this.landTime = 0
-      } else {
-        this.x = this.boundX(this.x + this.vx * dt)
-        this.vx *= Math.exp(-2.4 * dt)
-        this.vy += timings.gravity * 0.42 * dt
-        this.y += this.vy * dt
-        if (this.y < this.minY()) { this.y = this.minY(); this.vy = Math.max(0, this.vy) }
-        if (!this.jumping && this.releaseLift > 10) {
-          if (this.flightTime < 0.08) targetBody = blendBody(this.flightStart, poses.release, ease(this.flightTime / 0.08))
-          else if (this.flightTime < 0.18) targetBody = blendBody(poses.release, poses.extend, ease((this.flightTime - 0.08) / 0.1))
-          else if (this.flightTime < 0.3) targetBody = blendBody(poses.extend, poses.sweep, ease((this.flightTime - 0.18) / 0.12))
-          else if (this.flightTime < 0.42) targetBody = blendBody(poses.sweep, poses.falling, ease((this.flightTime - 0.3) / 0.12))
-          else targetBody = poses.falling
-        } else if (this.jumping && this.flightTime < 0.12) {
-          targetBody = blendBody(this.flightStart, poses.takeoff, ease(this.flightTime / 0.12))
-        } else if (this.jumping && this.flightTime < 0.26) {
-          targetBody = blendBody(poses.takeoff, poses.falling, ease((this.flightTime - 0.12) / 0.14))
-        } else {
-          targetBody = this.jumping || this.releaseLift > 10 ? poses.falling : blendBody(this.flightStart, poses.falling, ease(this.flightTime / 0.12))
-        }
-        hang = clamp((this.height - this.y) / 18, 0, 1)
-        if (this.vy > 0 && this.y < this.height && this.height - this.y < 28) {
-          targetBody = blendBody(targetBody, poses.contact, ease((28 - (this.height - this.y)) / 28))
-        }
-        if (this.y >= this.height && this.vy >= 0 && this.flightTime > 0.1) {
-          this.y = this.height
-          this.state = 'land'
-          this.landTime = 0
-          this.vx = this.vy = 0
-          targetBody = poses.contact
-        }
-      }
-    } else if (this.state === 'land') {
-      this.landTime += dt
-      if (this.landTime < timings.impact) {
-        targetBody = blendBody(poses.contact, poses.compress, ease(this.landTime / timings.impact))
-        land = ease(this.landTime / timings.impact)
-      } else if (this.landTime < timings.impact + timings.hold) {
-        targetBody = poses.compress
-        land = 1
-      } else if (this.landTime < timings.impact + timings.hold + timings.recover) {
-        const recovery = this.landTime - timings.impact - timings.hold
-        const split = timings.recover * 0.7
-        targetBody = recovery < split
-          ? blendBody(poses.compress, poses.recover, ease(recovery / split))
-          : blendBody(poses.recover, poses.idle, ease((recovery - split) / (timings.recover - split)))
-        land = 1 - ease(recovery / timings.recover)
-      } else {
-        targetBody = poses.idle
-        this.state = 'walk'
-        this.walkSpeed = 0
-        this.edgeWait = false
-        this.walkStartTime = 0
-      }
-    } else if (this.state === 'turn') {
-      this.turnTime = Math.max(0, this.turnTime - dt)
-      const t = 1 - this.turnTime / timings.turn
-      targetBody = t < 0.5 ? blendBody(poses.hover, poses.turn, ease(t * 2)) : blendBody(poses.turn, poses.idle, ease((t - 0.5) * 2))
-      if (this.turnTime <= 0) {
-        this.state = 'walk'
-        this.walkStartTime = 0
-      }
-    } else if (this.state === 'walk') {
-      this.walkStartTime += dt
-      const edge = this.direction > 0 ? this.maxX() : this.minX()
-      const distance = Math.abs(edge - this.x)
-      const desired = Math.min(timings.speed * 0.9, Math.sqrt(2 * 70 * distance))
-      this.walkSpeed += clamp(desired - this.walkSpeed, -70 * dt, 70 * dt)
-      const travel = Math.min(distance, this.walkSpeed * dt)
-      this.x = this.boundX(this.x + this.direction * travel)
-      this.phase = (this.phase + travel * Math.PI * 2 / timings.stride) % (Math.PI * 2)
-      this.pose.phase = this.phase
-      walk = this.walkSpeed / (timings.speed * 0.9)
-      targetBody = gaitAt(this.phase)
-      if (this.walkStartTime < 0.16) targetBody = blendBody(this.currentBody, targetBody, ease(this.walkStartTime / 0.16))
-      if (distance - travel <= 0.1) {
-        this.x = edge
-        this.walkSpeed = 0
-        this.edgeWait = true
         this.state = 'idle'
-        targetBody = poses.idle
       }
-    } else if (this.state === 'hover') {
-      targetBody = poses.hover
-      reach = 0.24
+      this.pose = this.current = this.state === 'hold' ? { ...poses.lift, altitude: this.height - this.y } : poses.idle
+      return
+    }
+    for (let left = Math.min(dt, .15); left > 1e-8; left -= 1 / 120) this.advance(Math.min(left, 1 / 120))
+  }
+
+  private walking(dt: number) {
+    const dist = Math.abs(this.goal - this.x)
+    this.speed = Math.min(timings.speed, this.speed + dt * 137, Math.sqrt(256 * dist))
+    this.x += Math.sign(this.goal - this.x) * Math.min(this.speed * dt, dist)
+    const stride = walkingPose(this.origin, this.x, this.goal, this.steps)
+    const intro = smooth(Math.abs(this.x - this.origin) / 10)
+    this.current = { ...blend(this.startPose, stride, intro), nearLeg: stride.nearLeg, farLeg: stride.farLeg }
+    if (dist < .001) { this.x = this.goal; this.state = 'idle'; this.speed = 0 }
+  }
+
+  private idle(dt: number) {
+    this.current = blend(this.current, this.over ? poses.hover : poses.idle, 1 - Math.exp(-dt * 9))
+  }
+
+  private grabArm(dt: number) {
+    const liftDistance = this.start.y - this.pointer.y
+    const pull = smooth(liftDistance / 69)
+    this.raised += clamp((pull - this.raised) * 13, -2.35, 2.35) * dt
+    this.extension = damp(this.extension, this.raised, dt, 14)
+    return reach(this.startPose.nearArm, poses.lift.nearArm, this.raised)
+  }
+
+  private lift(dt: number) {
+    const rise = this.start.y - this.pointer.y
+    const arm = this.grabArm(dt)
+    const t = this.extension
+    const off = smooth((t - .55) / .45)
+    const clearance = Math.max(0, this.height - 141)
+    const altitude = mix(this.drag.y, clamp(rise - 52, 0, clearance), off)
+    const prev = this.x
+    // The grab may start anywhere on the figure. Guide the overhead hand
+    // to the pointer once the elbow has unfolded.
+    const handX = this.pointer.x - poses.lift.nearArm.end.x
+    const want = this.bound(mix(this.drag.x + this.pointer.x - this.start.x, handX, off), 20.25 + 25.75 * smooth(this.raised * 3))
+    this.x += clamp((want - this.x) * 18, -160, 160) * dt
+    this.y = damp(this.y, this.height - altitude, dt, 18)
+    const v = (this.x - prev) / dt
+    // Damped pendulum driven by acceleration of the hand. The wrist stays pinned.
+    this.swingRate += dt * (-29 * this.swing - 4.2 * this.swingRate + 1.7 * Math.sin(this.clock * 3)) - .008 * (v - this.vx)
+    this.swing = clamp(this.swing + this.swingRate * dt, -.19, .19)
+    this.vx = v
+    this.state = t < .55 ? 'grab' : off < .995 || Math.abs(this.height - this.y - altitude) > .4 ? 'lift' : 'hold'
+    this.joy = damp(this.joy, this.state === 'hold' ? 1 : 0, dt, 4)
+    const target = blend(this.startPose, poses.lift, smooth(t))
+    target.nearArm = arm
+    target.surprise = smooth(t * 3.5) * (1 - this.joy)
+    target.smile = mix(this.startPose.smile * (1 - smooth(t * 4)), .98, this.joy)
+    target.gaze = mix(this.startPose.gaze, -.8, smooth(t * 3))
+    target.gazeY = mix(this.startPose.gazeY, -1, smooth(t * 3))
+    this.hold(target,off)
+    if (this.automatic && this.joy > .45) this.release()
+  }
+
+  private hold(target: AlbinaPose, off: number) {
+    const sway = this.swing * off
+    const pivot = target.nearArm.end
+    const deflect = (pt: Point, amount = 1) => p(pt.x + (pt.y - pivot.y) * sway * amount, pt.y - (pt.x - pivot.x) * sway * amount)
+    const limb = (c: Chain, lag: number) => chain(deflect(c.root), deflect(c.mid, 1.04), deflect(c.end, lag), c.angle - sway)
+    target.nearArm = limb(target.nearArm, 1)
+    target.farArm = limb(target.farArm, 1.18)
+    target.nearLeg = limb(target.nearLeg, 1.08)
+    target.farLeg = limb(target.farLeg, 1.23)
+    target.farLeg.end.y += off * Math.sin(this.clock * 3.1) * 1.45
+    target.farArm.end.y += off * Math.sin(this.clock * 3.1 - .6) * 1.4
+    target.head = deflect(target.head)
+    target.headTilt -= sway
+    target.waist = deflect(target.waist)
+    target.neck = deflect(target.neck)
+    this.current = target
+  }
+
+  private landing(dt: number) {
+    this.elapsed += dt
+    if (this.elapsed < this.airTime) {
+      this.x = this.bound(this.x + this.vx * dt)
+      this.y = Math.min(this.height, this.y + (this.vy + timings.gravity * dt / 2) * dt)
+      this.vy += timings.gravity * dt
     } else {
-      targetBody = poses.idle
-      if (this.engaged && !this.edgeWait && !reduced) this.state = 'hover'
+      this.y = this.height
+      this.vy = this.vx = 0
     }
-
-    if (this.state === 'drag') {
-      this.currentBody = targetBody
-    } else if (this.state === 'flight' || this.state === 'land' || this.state === 'walk') {
-      this.currentBody = targetBody
-    } else {
-      this.currentBody = blendBody(this.currentBody, targetBody, 1 - Math.exp(-dt * 10))
+    const t = this.elapsed - this.airTime
+    const { impact, hold, recover } = timings
+    const soften = smooth(t / impact)
+    const rise = clamp((t - impact - hold) / recover, 0, 1)
+    const prep = smooth(this.elapsed / Math.max(.29, this.airTime))
+    const feet = smooth(this.elapsed / Math.max(.13, this.airTime))
+    const ready = blend(this.startPose, poses.contact, prep)
+    ready.nearArm = reach(poses.contact.nearArm, this.startPose.nearArm, 1 - prep)
+    ready.nearLeg = chainMix(this.startPose.nearLeg, poses.contact.nearLeg, feet)
+    ready.farLeg = chainMix(this.startPose.farLeg, poses.contact.farLeg, feet)
+    const crouch = blend(ready, poses.landing, soften)
+    const up = blend(crouch, poses.idle, smooth(rise))
+    // Push through the leading foot, step the trailing leg under the hips,
+    // then bring the front foot in. Never slide both soles during recovery.
+    const back = clamp(rise / .65, 0, 1)
+    const front = clamp((rise - .49) / .51, 0, 1)
+    up.nearLeg.end = pointMix(crouch.nearLeg.end, poses.idle.nearLeg.end, smooth(back))
+    up.nearLeg.end.y -= arc(back) * 5
+    up.nearLeg.angle = mix(crouch.nearLeg.angle, 0, smooth(back))
+    up.farLeg.end = pointMix(crouch.farLeg.end, poses.idle.farLeg.end, smooth(front))
+    up.farLeg.end.y -= arc(front) * 4
+    up.farLeg.mid.x += 3 * arc(front)
+    const settle = smooth(this.elapsed / .48)
+    const lower = blend(this.startPose, poses.idle, settle)
+    lower.nearArm = reach(poses.idle.nearArm, this.startPose.nearArm, 1 - settle)
+    this.current = blend(lower, up, this.impact)
+    const rear = this.current.nearLeg
+    if (t >= 0 && rear.angle > 0) {
+      // Roll over the rubber toe instead of letting the sole penetrate the floor.
+      rear.end.y = Math.min(rear.end.y, -8.8 * Math.cos(rear.angle) - 9.99 * Math.sin(rear.angle))
     }
-    this.pose.body = this.currentBody
-    this.pose.phase = this.phase
-    this.pose.walk = mix(this.pose.walk, walk, 1 - Math.exp(-dt * 12))
-    this.pose.hang = mix(this.pose.hang, hang, 1 - Math.exp(-dt * 14))
-    this.pose.land = land
-    this.pose.reach = mix(this.pose.reach, reach, 1 - Math.exp(-dt * 14))
-    this.pose.turn = this.state === 'turn' ? 1 - this.turnTime / timings.turn : 1
-    this.pose.gaze = this.over ? clamp((this.pointerX - this.x) / 45, -1, 1) : 0
-    this.pose.sway = mix(this.pose.sway, clamp(-this.vx / 130, -1, 1), 1 - Math.exp(-dt * 9))
-    if (reduced && this.state !== 'drag') {
-      this.pose.walk = this.pose.hang = this.pose.land = this.pose.reach = this.pose.sway = this.pose.gaze = 0
-      this.pose.body = { ...poses.idle }
-      this.currentBody = this.pose.body
+    if (rise >= 1 || (this.impact === 0 && settle === 1)) {
+      this.state = 'idle'
+      this.current = poses.idle
+      this.y = this.height
     }
-    this.updateBlink(dt, reduced)
   }
 
-  private shoulder(body: BodyPose): [number, number] {
-    const c = Math.cos(body.tilt), s = Math.sin(body.tilt)
-    return [870 + body.hipX - 80 * c + 208 * s, 510 + body.hipY - 80 * s - 208 * c]
-  }
+  private advance(dt: number) {
+    this.clock += dt
+    if (this.held()) this.lift(dt)
+    else if (this.state === 'land') this.landing(dt)
+    else if (this.state === 'walk') this.walking(dt)
+    else this.idle(dt)
 
-  private constrainWrist(x: number, y: number, shoulder: [number, number]): [number, number] {
-    const high = y < shoulder[1] + 30
-    const minX = shoulder[0] - 330
-    const maxX = shoulder[0] - (high ? 160 : 18)
-    x = clamp(x, minX, maxX)
-    y = clamp(y, shoulder[1] - 180, shoulder[1] + 280)
-    if (high) {
-      const dx = x - shoulder[0]
-      const vertical = Math.sqrt(Math.max(0, 418 * 418 - dx * dx))
-      y = clamp(y, shoulder[1] - vertical, shoulder[1] + vertical)
-      return [x, y]
-    }
-    let dx = x - shoulder[0], dy = y - shoulder[1]
-    const d = Math.hypot(dx, dy)
-    if (d > 418) { x = shoulder[0] + dx * 418 / d; y = shoulder[1] + dy * 418 / d }
-    return [x, y]
-  }
-
-  private elbowFor(wrist: [number, number], shoulder: [number, number], previous: [number, number]): [number, number] {
-    const dx = wrist[0] - shoulder[0], dy = wrist[1] - shoulder[1]
-    const d = Math.max(1, Math.min(425, Math.hypot(dx, dy)))
-    const upper = 207, lower = 219
-    const along = clamp((upper * upper - lower * lower + d * d) / (2 * d), 0, upper)
-    const height = Math.sqrt(Math.max(0, upper * upper - along * along))
-    const ux = dx / d, uy = dy / d
-    const a: [number, number] = [shoulder[0] + ux * along - uy * height, shoulder[1] + uy * along + ux * height]
-    const b: [number, number] = [shoulder[0] + ux * along + uy * height, shoulder[1] + uy * along - ux * height]
-    const high = wrist[1] < shoulder[1] + 30
-    const validA = !high || a[0] <= shoulder[0] - 120
-    const validB = !high || b[0] <= shoulder[0] - 120
-    const candidate = validA && validB
-      ? (Math.hypot(a[0] - previous[0], a[1] - previous[1]) < Math.hypot(b[0] - previous[0], b[1] - previous[1]) ? a : b)
-      : validA ? a : validB ? b
-        : (a[0] < b[0] ? a : b)
-    return [clamp(candidate[0], shoulder[0] - 215, shoulder[0] - (high ? 120 : -25)), candidate[1]]
-  }
-
-  private updateBlink(dt: number, reduced: boolean) {
-    if (reduced) { this.pose.blink = 0; return }
+    const c = this.current
+    const time = this.clock
+    const idle = 1 - Math.max(c.lift, c.walk, c.land)
+    const breath = Math.sin(time * 1.78) * .49
+    const shift = Math.sin(time * .94) * idle * 1.05
+    const look = this.over && this.state === 'idle'
+    const gaze = look ? clamp((this.pointer.x - this.x) / 45, -1, 1) : c.gaze + .18 * Math.tanh(4 * Math.sin(time * 1.1))
+    const gazeY = look ? clamp((this.pointer.y - this.y + 105) / 62, -1, 1) : c.gazeY + .07 * Math.cos(time * 1.42)
     this.blinkIn -= dt
-    if (this.blinkIn <= 0 && this.blinkTime < 0) { this.blinkTime = 0; this.blinkIn = 3.2 }
-    if (this.blinkTime >= 0) {
-      this.blinkTime += dt
-      if (this.blinkTime >= 0.19) this.blinkTime = -1
+    if (this.blinkIn < -.17) this.blinkIn = 2.95 + .78 * Math.cos(time * .56)
+    const velocity = this.state === 'walk' ? this.speed * Math.sign(this.goal - this.origin) : this.vx
+    this.lag = damp(this.lag, clamp(-velocity / 86 + .24 * c.walk * Math.sin(time * 6.4) + 2.2 * this.swing * c.lift, -1, 1), dt, 5)
+    this.pose = {
+      ...c, breath, hair: this.lag, altitude: this.height - this.y,
+      blink: arc(-this.blinkIn / .17), gaze: damp(this.pose.gaze, gaze, dt, 13), gazeY: damp(this.pose.gazeY, gazeY, dt, 13),
+      smile: clamp(c.smile + .054 * Math.sin(time * 2.14), 0, 1),
+      waist: p(c.waist.x + shift, c.waist.y + breath * .32),
+      neck: p(c.neck.x + .55 * shift, c.neck.y + breath * .74),
+      head: p(c.head.x + .48 * shift, c.head.y + breath * .86),
+      headTilt: c.headTilt + Math.sin(time * 1.23) * .029,
     }
-    this.pose.blink = this.blinkTime < 0 ? 0 : Math.sin(Math.PI * this.blinkTime / 0.19)
   }
 }

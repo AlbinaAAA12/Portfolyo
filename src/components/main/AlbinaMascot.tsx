@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Locale } from '../../types';
-import { drawAlbina, albinaTexture } from './drawAlbina';
+import type { AlbinaScene } from './albinaScene';
 import { AlbinaMotion } from './albinaMotion';
 import './albinaMascot.css';
 
@@ -25,25 +25,17 @@ export default function AlbinaMascot({ locale, playbackEnabled }: { locale: Loca
     const canvas = canvasRef.current;
     const grip = gripRef.current;
     if (!stage || !canvas || !grip || hidden) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let motion: AlbinaMotion | undefined;
-    let width = 0, height = 0, unit = 1, ink = '#202124';
+    let scene: AlbinaScene | undefined;
+    let active = true;
+    let width = 0, height = 0, unit = 1;
     let frame = 0, last = 0, pointer: number | null = null, inView = true;
     let nearFigure = false;
 
     function paint() {
-      if (!motion || !ctx || !canvas || !grip || !width || !height) return;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const density = canvas.width / (width + 48);
-      ctx.setTransform(density * unit, 0, 0, canvas.height / height * unit, density * 24, 0);
-      ctx.save();
-      ctx.translate(motion.x, motion.y);
-      ctx.scale(motion.direction, 1);
-      drawAlbina(ctx, ink, motion.pose);
-      ctx.restore();
+      if (!motion || !scene || !canvas || !grip || !width || !height) return;
+      scene.render(motion.pose, motion.x, motion.y, motion.direction, unit, width, height);
       const gripLeft = Math.max(-4, motion.x - 27);
       grip.style.transform = `translate(${gripLeft * unit}px, ${(motion.y - 120) * unit}px) scale(${unit})`;
       if (grip.dataset.state !== motion.state) grip.dataset.state = motion.state;
@@ -61,11 +53,9 @@ export default function AlbinaMascot({ locale, playbackEnabled }: { locale: Loca
       canvas.height = Math.round(height * density);
       const rectScale = rect.width / (width || 1);
       unit = Math.min(width / 90, Math.max(1, (height - 64 / rectScale) / 120), height / 132);
-      ink = getComputedStyle(stage).getPropertyValue('--ink').trim() || '#202124';
       if (motion) motion.resize(width / unit, height / unit);
       else {
         motion = new AlbinaMotion(width / unit, height / unit);
-        motion.x = 23;
         if (reduced.matches) motion.step(1 / 120, true);
       }
       grip.style.width = '54px';
@@ -191,10 +181,30 @@ export default function AlbinaMascot({ locale, playbackEnabled }: { locale: Loca
     window.addEventListener('resize', resize);
     document.addEventListener('visibilitychange', schedule);
     reduced.addEventListener('change', schedule);
-    albinaTexture.addEventListener('load', paint);
     resize();
+    void import('./albinaScene').then(async ({ createAlbinaScene }) => {
+      if (!active) return;
+      try {
+        const source = new Image();
+        source.src = new URL('./albina.png', import.meta.url).href;
+        await source.decode();
+        if (!active) return;
+        scene = createAlbinaScene(canvas);
+        paint();
+        schedule();
+      } catch {
+        // Keep the profile UI usable on browsers without WebGL.
+        canvas.style.display = 'none';
+        grip.style.display = 'none';
+      }
+    }).catch(() => {
+      if (!active) return;
+      canvas.style.display = 'none';
+      grip.style.display = 'none';
+    });
     schedule();
     return () => {
+      active = false;
       release();
       if (frame) cancelAnimationFrame(frame);
       observer.disconnect();
@@ -212,7 +222,7 @@ export default function AlbinaMascot({ locale, playbackEnabled }: { locale: Loca
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', schedule);
       reduced.removeEventListener('change', schedule);
-      albinaTexture.removeEventListener('load', paint);
+      scene?.dispose();
     };
   }, [hidden, playbackEnabled]);
 
