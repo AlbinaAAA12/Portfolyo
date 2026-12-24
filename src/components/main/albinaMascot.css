@@ -2,14 +2,18 @@
   position: relative;
   flex: 1 1 0;
   min-height: 0;
-  margin: 16px 0 -16px;
-  overflow: hidden;
+  margin: 0 0 -16px;
+  overflow: visible;
+  clip-path: inset(0 -24px round 0 0 34px 34px);
   pointer-events: none;
 }
 
 .mascot-stage canvas {
+  position: absolute;
+  top: 0;
+  left: -24px;
   display: block;
-  width: 100%;
+  width: calc(100% + 48px);
   height: 100%;
   pointer-events: none;
 }
@@ -22,7 +26,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: 64px;
+  width: 54px;
   height: 120px;
   padding: 0;
   border: 0;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Locale } from '../../types';
-import { drawAlbina } from './drawAlbina';
+import { drawAlbina, albinaTexture } from './drawAlbina';
 import { AlbinaMotion } from './albinaMotion';
 import './albinaMascot.css';
 
@@ -31,18 +31,21 @@ export default function AlbinaMascot({ locale, playbackEnabled }: { locale: Loca
     let motion: AlbinaMotion | undefined;
     let width = 0, height = 0, unit = 1, ink = '#202124';
     let frame = 0, last = 0, pointer: number | null = null, inView = true;
+    let nearFigure = false;
 
     function paint() {
       if (!motion || !ctx || !canvas || !grip || !width || !height) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(canvas.width / width * unit, 0, 0, canvas.height / height * unit, 0, 0);
+      const density = canvas.width / (width + 48);
+      ctx.setTransform(density * unit, 0, 0, canvas.height / height * unit, density * 24, 0);
       ctx.save();
       ctx.translate(motion.x, motion.y);
       ctx.scale(motion.direction, 1);
       drawAlbina(ctx, ink, motion.pose);
       ctx.restore();
-      grip.style.transform = `translate(${(motion.x - 32) * unit}px, ${(motion.y - 120) * unit}px) scale(${unit})`;
+      const gripLeft = Math.max(-4, motion.x - 27);
+      grip.style.transform = `translate(${gripLeft * unit}px, ${(motion.y - 120) * unit}px) scale(${unit})`;
       if (grip.dataset.state !== motion.state) grip.dataset.state = motion.state;
     }
 
@@ -54,16 +57,18 @@ export default function AlbinaMascot({ locale, playbackEnabled }: { locale: Loca
       const rect = stage.getBoundingClientRect();
       const scale = Math.max(1, rect.width / width, rect.height / height);
       const density = Math.min(3, Math.max(2, (window.devicePixelRatio || 1) * scale));
-      canvas.width = Math.round(width * density);
+      canvas.width = Math.round((width + 48) * density);
       canvas.height = Math.round(height * density);
-      unit = Math.min(1, width / 64, height / 120);
+      const rectScale = rect.width / (width || 1);
+      unit = Math.min(width / 90, Math.max(1, (height - 64 / rectScale) / 120), height / 132);
       ink = getComputedStyle(stage).getPropertyValue('--ink').trim() || '#202124';
       if (motion) motion.resize(width / unit, height / unit);
       else {
         motion = new AlbinaMotion(width / unit, height / unit);
+        motion.x = 23;
         if (reduced.matches) motion.step(1 / 120, true);
       }
-      grip.style.width = '64px';
+      grip.style.width = '54px';
       grip.style.height = '120px';
       paint();
     }
@@ -88,17 +93,9 @@ export default function AlbinaMascot({ locale, playbackEnabled }: { locale: Loca
       last = 0;
       if (reduced.matches && motion) {
         motion.step(1 / 120, true);
-        if (motion.state !== 'drag') neutralPose();
         paint();
       }
       requestDraw();
-    }
-    function neutralPose() {
-      if (!motion) return;
-      Object.assign(motion.pose, {
-        phase: 0, walk: 0, blink: 0, gaze: 0, sway: 0, hang: 0,
-        land: 0, reach: 0, handX: 24, handY: -43,
-      });
     }
     function point(event: PointerEvent) {
       const rect = stage!.getBoundingClientRect();
@@ -106,18 +103,6 @@ export default function AlbinaMascot({ locale, playbackEnabled }: { locale: Loca
         x: (event.clientX - rect.left) * width / (rect.width || 1) / unit,
         y: (event.clientY - rect.top) * height / (rect.height || 1) / unit,
       };
-    }
-    function enter(event: PointerEvent) {
-      if (event.pointerType === 'touch' || !playbackEnabled || !motion || pointer !== null) return;
-      const { x, y } = point(event);
-      motion.hover(true, x, y);
-      requestDraw();
-    }
-    function leave(event: PointerEvent) {
-      if (event.pointerType === 'touch' || !motion || pointer !== null) return;
-      const { x, y } = point(event);
-      motion.hover(false, x, y);
-      requestDraw();
     }
     function down(event: PointerEvent) {
       if (!playbackEnabled || !motion || pointer !== null || event.button !== 0) return;
@@ -130,9 +115,34 @@ export default function AlbinaMascot({ locale, playbackEnabled }: { locale: Loca
     function move(event: PointerEvent) {
       if (!motion || !playbackEnabled) return;
       const { x, y } = point(event);
-      if (pointer === null && event.pointerType !== 'touch') motion.hover(true, x, y);
+      if (pointer === null && event.pointerType === 'mouse') updateProximity(event, x, y);
       else if (pointer === event.pointerId) motion.move(x, y);
       else return;
+      requestDraw();
+    }
+    function updateProximity(event: PointerEvent, x: number, y: number) {
+      if (!motion || pointer !== null || !playbackEnabled || hidden || document.hidden || !inView ||
+          document.querySelector('dialog[open], [role="dialog"]') ||
+          event.pointerType !== 'mouse' || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+      const left = Math.max(-4, motion.x - 27), top = motion.y - 120;
+      const margin = nearFigure ? 18 : 12;
+      const next = x >= left - margin && x <= left + 54 + margin &&
+        y >= top - margin && y <= top + 120 + margin;
+      if (next === nearFigure) return;
+      nearFigure = next;
+      motion.hover(next, x, y);
+      requestDraw();
+    }
+    function pointerOut(event: PointerEvent) {
+      if (event.relatedTarget !== null || !nearFigure || !motion || pointer !== null) return;
+      nearFigure = false;
+      motion.hover(false, motion.x, motion.y);
+      requestDraw();
+    }
+    function clearBlockedHover() {
+      if (!document.querySelector('dialog[open], [role="dialog"]') || !nearFigure || !motion) return;
+      nearFigure = false;
+      motion.hover(false, motion.x, motion.y);
       requestDraw();
     }
     function release() {
@@ -141,7 +151,7 @@ export default function AlbinaMascot({ locale, playbackEnabled }: { locale: Loca
       pointer = null;
       motion.release();
       motion.hover(false, motion.x, motion.y);
-      if (reduced.matches) neutralPose();
+      nearFigure = false;
       if (grip!.hasPointerCapture(id)) grip!.releasePointerCapture(id);
       if (reduced.matches) paint();
       requestDraw();
@@ -157,43 +167,52 @@ export default function AlbinaMascot({ locale, playbackEnabled }: { locale: Loca
     }
     const observer = new ResizeObserver(resize);
     observer.observe(stage);
+    const sceneViewport = stage.closest('.scene-viewport');
+    const sceneScaleObserver = sceneViewport ? new MutationObserver(resize) : undefined;
+    sceneScaleObserver?.observe(sceneViewport!, { attributes: true, attributeFilter: ['style'] });
+    const modalObserver = new MutationObserver(clearBlockedHover);
+    modalObserver.observe(document.body, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'role', 'aria-modal'],
+    });
     const intersection = new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting;
       if (!inView) release();
       schedule();
     });
     intersection.observe(stage);
-    grip.addEventListener('pointerenter', enter);
-    grip.addEventListener('pointerleave', leave);
     grip.addEventListener('pointerdown', down);
-    grip.addEventListener('pointermove', move);
     grip.addEventListener('pointerup', end);
     grip.addEventListener('pointercancel', end);
     grip.addEventListener('lostpointercapture', end);
     grip.addEventListener('click', click);
     window.addEventListener('blur', release);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerout', pointerOut);
     window.addEventListener('resize', resize);
     document.addEventListener('visibilitychange', schedule);
     reduced.addEventListener('change', schedule);
+    albinaTexture.addEventListener('load', paint);
     resize();
     schedule();
     return () => {
       release();
       if (frame) cancelAnimationFrame(frame);
       observer.disconnect();
+      sceneScaleObserver?.disconnect();
+      modalObserver.disconnect();
       intersection.disconnect();
-      grip.removeEventListener('pointerenter', enter);
-      grip.removeEventListener('pointerleave', leave);
       grip.removeEventListener('pointerdown', down);
-      grip.removeEventListener('pointermove', move);
       grip.removeEventListener('pointerup', end);
       grip.removeEventListener('pointercancel', end);
       grip.removeEventListener('lostpointercapture', end);
       grip.removeEventListener('click', click);
       window.removeEventListener('blur', release);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerout', pointerOut);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', schedule);
       reduced.removeEventListener('change', schedule);
+      albinaTexture.removeEventListener('load', paint);
     };
   }, [hidden, playbackEnabled]);
 
