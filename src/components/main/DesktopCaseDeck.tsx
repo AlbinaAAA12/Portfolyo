@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform, useMotionValueEvent } from 'motion/react';
 import type { MotionValue } from 'motion/react';
 import type { CaseId, Locale } from '../../types';
+import { playUiSound } from '../../lib/uiSounds';
 import './DesktopCaseDeck.css';
 
 const caseOrder: CaseId[] = ['mozglab', 'spirit', 'future', 'veritas'];
@@ -63,6 +64,8 @@ export default function DesktopCaseDeck({ locale, initialCase, request, disabled
   const requestRevision = useRef(request.revision);
   const measuredHeight = useRef(0);
   const pendingResizeRatio = useRef<number | null>(null);
+  const userScroll = useRef(false);
+  const lastSwipeAt = useRef(0);
 
   useMotionValueEvent(visualProgress, 'change', (value) => progress.set(value));
 
@@ -77,9 +80,13 @@ export default function DesktopCaseDeck({ locale, initialCase, request, disabled
       const scale = bounds.width / deck.offsetWidth;
       if (nextHeight <= 0 || scale <= 0) return;
       // Extend only the clipping area; keep the cards and scroll steps at their original size.
-      const nextBleed = Math.max(0, Math.ceil((viewport.getBoundingClientRect().bottom - bounds.bottom) / scale));
+      // Use the static section top so the entrance animation does not shorten the bleed.
+      const section = deck.closest<HTMLElement>('.desktop-section-viewport');
+      const deckBottom = section ? section.getBoundingClientRect().top + bounds.height : bounds.bottom;
+      const nextBleed = Math.max(0, Math.ceil((viewport.getBoundingClientRect().bottom - deckBottom) / scale));
       const previousHeight = measuredHeight.current;
       if (initialized.current && previousHeight > 0 && previousHeight !== nextHeight) {
+        userScroll.current = false;
         pendingResizeRatio.current = node.scrollTop / previousHeight;
       }
       measuredHeight.current = nextHeight;
@@ -123,6 +130,11 @@ export default function DesktopCaseDeck({ locale, initialCase, request, disabled
     raw.set(value);
     const nearest = Math.round(value);
     if (activeIndexRef.current !== nearest) {
+      const previous = activeIndexRef.current;
+      if (userScroll.current && !disabled && Date.now() - lastSwipeAt.current >= 300) {
+        lastSwipeAt.current = Date.now();
+        playUiSound(nearest > previous ? 'swipe_01' : 'swipe_02');
+      }
       activeIndexRef.current = nearest;
       setActiveIndex(nearest);
       onActiveChange(caseOrder[nearest]);
@@ -130,6 +142,7 @@ export default function DesktopCaseDeck({ locale, initialCase, request, disabled
     if (timerRef.current !== undefined) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => {
       timerRef.current = undefined;
+      userScroll.current = false;
       const port = portRef.current;
       if (!port || disabled || measuredHeight.current <= 0) return;
       const destination = Math.round(raw.get()) * measuredHeight.current;
@@ -141,11 +154,13 @@ export default function DesktopCaseDeck({ locale, initialCase, request, disabled
     const node = portRef.current;
     if (!node || !initialized.current || request.revision === requestRevision.current || measuredHeight.current <= 0) return;
     requestRevision.current = request.revision;
+    userScroll.current = false;
     const index = Math.max(0, caseOrder.indexOf(request.id));
     node.scrollTo({ top: index * measuredHeight.current, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   }, [request, prefersReducedMotion, height]);
 
   useEffect(() => {
+    if (disabled) userScroll.current = false;
     if (disabled && timerRef.current !== undefined) {
       window.clearTimeout(timerRef.current);
       timerRef.current = undefined;
@@ -169,7 +184,7 @@ export default function DesktopCaseDeck({ locale, initialCase, request, disabled
   </CaseLayer>);
 
   return <div ref={deckRef} className={`case-deck${disabled ? ' is-disabled' : ''}`}>
-    <div ref={portRef} className="case-deck__scrollport" style={{ bottom: -bottomBleed }} onScroll={handleScroll} tabIndex={0} role="region" aria-label={locale === 'ru' ? 'Прокрутка кейсов' : 'Scroll through cases'} aria-disabled={disabled || undefined}>
+    <div ref={portRef} className="case-deck__scrollport" style={{ bottom: -bottomBleed }} onScroll={handleScroll} onWheel={() => { if (!disabled) userScroll.current = true; }} onTouchMove={() => { if (!disabled) userScroll.current = true; }} onPointerDown={(event) => { if (!disabled && event.target === event.currentTarget) userScroll.current = true; }} onKeyDown={(event) => { if (!disabled && event.target === event.currentTarget && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) userScroll.current = true; }} tabIndex={0} role="region" aria-label={locale === 'ru' ? 'Прокрутка кейсов' : 'Scroll through cases'} aria-disabled={disabled || undefined}>
       <div className="case-deck__track" style={{ height: height * caseOrder.length + bottomBleed }}>
         <div className="case-deck__stage" style={{ height: viewportHeight, perspective, perspectiveOrigin: `50% ${height / 2}px` }}>
           {layers}

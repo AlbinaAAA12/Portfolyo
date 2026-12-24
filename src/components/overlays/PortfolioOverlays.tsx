@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Locale } from '../../types';
 import { asset } from '../../lib/assets';
@@ -7,39 +7,43 @@ import { useCompactLayout } from '../../lib/useCompactLayout';
 import { useSwipeDownDismiss } from '../../lib/useSwipeDownDismiss';
 import { NoOrphans, prepareTypography } from '../../lib/typography';
 import { ResumeArtwork } from './ResumeArtwork';
+import { ResumeContacts } from './ResumeContacts';
 import './overlays.css';
 
 type Props = { kind: 'resume' | 'case' | null; locale: Locale; onClose: () => void };
 
 const resumeText = {
   ru: {
-    name: 'Альбина Тимофеева', title: 'Продуктовый дизайнер', role: 'Роль', stack: 'Стек',
-    download: 'Скачать', pdfTooltip: 'PDF скоро появится', experience: 'Опыт работы',
-    languages: 'Языки', about: 'Обо мне', degree: 'Бакалавр 2025–2029', university: 'Гуманитарный институт, Сибирский федеральный университет',
-    specialty: 'Прикладная информатика в искусстве и интерактивных медиа', english: 'Английский — B2', russian: 'Русский — родной',
-    aboutText: 'Я продуктовый дизайнер с опытом более двух лет. Работала с B2C- и B2B-продуктами в FinTech, EdTech и MedTech. Имею опыт полного цикла разработки веб-интерфейсов: от исследования аудитории и проектирования User Flow до подготовки макетов к вёрстке и создания UI Kit. Регулярно участвую в продуктовых хакатонах и кейс-чемпионатах всероссийского уровня',
-    months5: '5 месяцев', months6: '6 месяцев', months17: '1 год 5 месяцев',
+    name: 'Альбина Тимофеева', title: 'Продуктовый дизайнер', role: 'Роль', stack: 'Инструменты',
+    download: 'Скачать PDF', pdfNote: 'PDF на русском', experience: 'Опыт работы',
+    skills: 'Ключевые навыки', education: 'Образование и язык', degree: '2025–2029',
+    university: 'Сибирский федеральный университет', specialty: 'Бакалавриат · Прикладная информатика в искусстве и интерактивных медиа',
+    english: 'Английский — B2',
+    aboutText: 'Около 2,5 лет опыта в проектировании веб-интерфейсов. В Т-Банке создавала инструменты для разработчиков, в EdTech — платформы для школьников и учителей.',
+    skillItems: ['UX/UI-дизайн', 'Developer Experience (DevEx)', 'Дизайн-системы', 'Интерактивные прототипы', 'User Flow', 'Интервью с пользователями', 'Юзабилити-тестирование', 'A/B-тестирование', 'CJM', 'JTBD'],
+    tools: 'Figma, Miro, Framer, Jira, Confluence, HTML-прототипирование с помощью ИИ.',
     jobs: [
-      { period: 'Июнь 2026 — Октябрь 2026', company: 'Т-Банк · Spirit', intro: 'Работала в Spirit — внутренней PaaS-платформе Т-Банка для разработчиков, над фичами и повышением DevEx по LBaaS', bullets: ['Спроектировала 5 фич для LBaaS, устранив ручные операции и разрывы контекста в workflow разработчиков', 'Разработала 3 новых гайда в дизайн-систему Beaver, обеспечив консистентность интерфейсов в инженерных продуктах', 'Сформулировала 2 сложных user flow в создании маршрутов, что повысило скорость работы инженеров с платформой'], role: 'Продуктовый дизайнер', tags: ['Figma', 'Jira', 'Confluence', 'Scrum', 'User Story', 'JTBD', 'CJM', 'IA', 'User Flow'] },
-      { period: 'Ноябрь 2025 — Апрель 2026', company: 'Мозг.лаб', intro: 'На роли ведущего дизайнера создала интерфейс EdTech-платформы для обучения школьников использованию нейросетей', bullets: ['Спроектировала конструктор курсов на платформе. Провела A/B-тестирование функционала, смогла снизить среднее время создания курса на 20%', 'Создала обучающий wizard для учеников, уменьшив bounce rate на 26%', 'Подготовила презентацию для инвесторов, финальный питч позволил привлечь 1,8 млн рублей инвестиций на платформу'], role: 'Ведущий продуктовый дизайнер', tags: ['Figma', 'Framer', 'Miro', 'GPT', 'JTBD', 'CJM', 'IA', 'User Flow', 'User Story', 'Kanban', 'GPT', 'Codex'] },
-      { period: 'Июнь 2024 — Октябрь 2025', company: 'LadderEnjoyers', intro: 'На позиции продуктового дизайнера участвовала в разработке B2C-платформы по обучению школьников программированию. Работала над модулем конструктора контестов и существенно повысила продуктовые метрики модуля', bullets: ['Провела детальный разбор User Flow на платформах конкурентов. Подготовила детальный питчборд с обзором ключевых решений в сфере', 'Сформулировала пользовательский путь для конструктора контестов. Подготовила детальный UI-kit для frontend-разработчика. Эффективная деятельность позволила закончить работу над MVP на 2 недели раньше планируемого', 'Подготовила вариации интерфейса для A/B-тестирования. Проведённые тестирования позволили сократить среднее время создания контеста на 11,2%', 'Создала и подготовила к вёрстке макет лендинга компании, позволив выйти на рынок и привлечь 3 школы Красноярска к закрытому тестированию в первый месяц работы платформы'], role: 'UX/UI-дизайнер', tags: ['Figma', 'Jira', 'Confluence', 'User Story', 'JTBD', 'CJM', 'IA', 'User Flow'] },
+      { period: 'Июнь 2026 — октябрь 2026', company: 'Т-Банк · Spirit', role: 'Продуктовый дизайнер', intro: 'Проектировала сценарии публикации приложений на внутренней PaaS-платформе для разработчиков.', bullets: ['Перестроила форму так, чтобы разработчики видели только нужные для выбранного сервиса настройки. На юзабилити-тестах задача занимала на 16% меньше времени, чем раньше.', 'Участвовала в четырёх UX-исследованиях. Вместе с командой анализировала, на каких этапах пользователи сталкивались с трудностями, и дорабатывала интерфейс.', 'Спроектировала интерфейс для управления нагрузкой на сервис без прямых запросов к API. С помощью ИИ собрала интерактивный HTML-прототип и проверила логику формы на тестах.', 'Обновила подсказки и порядок действий в форме. По данным продуктовой аналитики, доля переходов в документацию снизилась с 15% до 9%.', 'Предложила единые правила размещения ссылок на документацию. Провела UX-аудит нескольких сервисов и подготовила руководство для команды дизайн-системы.'] },
+      { period: 'Ноябрь 2025 — май 2026', company: 'Мозговая лаборатория', role: 'Продуктовый дизайнер', intro: 'Единственный дизайнер EdTech-стартапа. С нуля спроектировала платформу для обучения школьников работе с ИИ. С командой протестировала MVP в школе Красноярска.', bullets: ['На интервью выяснила, что ученики не знают, с чего начать. Предложила интерактивный онбординг с подсказками. После запуска показатель отказов снизился на 26%.', 'Протестировала с учителями два прототипа конструктора курсов. После внедрения выбранного варианта среднее время создания курса сократилось на 20%.', 'Создала дизайн-систему в Figma с переменными и токенами. Готовила спецификации, разбирала макеты с разработчиками и проводила дизайн-ревью.', 'Участвовала в разработке продуктовой стратегии и подготовила презентацию для заявки. Проект получил грант на 1,8 млн ₽.'] },
+      { period: 'Апрель 2024 — октябрь 2025', company: 'LadderEnjoyers', role: 'UX/UI-дизайнер', intro: 'Участвовала в запуске платформы для обучения школьников программированию. Проектировала сайты и CRM-системы для клиентов.', bullets: ['Координировала работу трёх дизайнеров. Распределяла задачи и проводила ревью макетов.', 'Вела проектирование конструктора соревнований по программированию. Вместе с командой проводила UX-исследования со школьниками и студентами.', 'Подготовила UI-кит и лендинг. Команда завершила MVP на две недели раньше срока. В первый месяц к закрытому тестированию присоединились три школы Красноярска.'] },
     ],
   },
   en: {
-    name: 'Albina Timofeeva', title: 'Product Designer', role: 'Role', stack: 'Toolkit',
-    download: 'Download', pdfTooltip: 'PDF coming soon', experience: 'Experience',
-    languages: 'Languages', about: 'About me', degree: 'Bachelor’s degree · 2025–2029', university: 'Institute of Humanities, Siberian Federal University',
-    specialty: 'Applied Computer Science in Art and Interactive Media', english: 'English — B2', russian: 'Russian — native',
-    aboutText: 'I am a product designer with over two years of experience. I have worked on B2C and B2B products in FinTech, EdTech, and MedTech. I have experience across the full web interface development cycle, from audience research and User Flow design to preparing layouts for implementation and creating UI Kits. I regularly take part in national product hackathons and case championships',
-    months5: '5 months', months6: '6 months', months17: '1 year 5 months',
+    name: 'Albina Timofeeva', title: 'Product Designer', role: 'Role', stack: 'Tools',
+    download: 'Download PDF', pdfNote: 'PDF in Russian', experience: 'Experience',
+    skills: 'Key skills', education: 'Education and language', degree: '2025–2029',
+    university: 'Siberian Federal University', specialty: 'Bachelor’s degree · Applied Computer Science in Art and Interactive Media',
+    english: 'English — B2',
+    aboutText: 'Around 2.5 years of experience designing web interfaces. At T-Bank I created tools for developers, and in EdTech I designed platforms for students and teachers.',
+    skillItems: ['UX/UI design', 'Developer Experience (DevEx)', 'Design systems', 'Interactive prototypes', 'User Flow', 'User interviews', 'Usability testing', 'A/B testing', 'CJM', 'JTBD'],
+    tools: 'Figma, Miro, Framer, Jira, Confluence, AI-assisted HTML prototyping.',
     jobs: [
-      { period: 'June 2026 — October 2026', company: 'T-Bank · Spirit', intro: 'Worked on features and DevEx improvements for LBaaS at Spirit, T-Bank’s internal PaaS platform for developers', bullets: ['Designed 5 LBaaS features, removing manual operations and context switches in developer workflows', 'Created 3 new guides for the Beaver design system, improving interface consistency across engineering products', 'Defined 2 complex user flows for route creation, improving engineers’ speed when working with the platform'], role: 'Product Designer', tags: ['Figma', 'Jira', 'Confluence', 'Scrum', 'User Story', 'JTBD', 'CJM', 'IA', 'User Flow'] },
-      { period: 'November 2025 — April 2026', company: 'Mozg.lab', intro: 'As Lead Designer, created the interface for an EdTech platform that teaches school students to use neural networks', bullets: ['Designed the platform’s course builder. A/B-tested its functionality and reduced the average course creation time by 20%', 'Created a learning wizard for students, reducing bounce rate by 26%', 'Prepared an investor presentation; the final pitch secured RUB 1.8 million in investment for the platform'], role: 'Lead Product Designer', tags: ['Figma', 'Framer', 'Miro', 'GPT', 'JTBD', 'CJM', 'IA', 'User Flow', 'User Story', 'Kanban', 'GPT', 'Codex'] },
-      { period: 'June 2024 — October 2025', company: 'LadderEnjoyers', intro: 'As a Product Designer, contributed to a B2C platform for teaching school students programming. Worked on the contest builder module and substantially improved its product metrics', bullets: ['Analyzed competitor User Flows in detail and prepared a pitchboard reviewing key solutions in the field', 'Defined the user journey for the contest builder and prepared a detailed UI Kit for frontend development. This work helped finish the MVP two weeks ahead of schedule', 'Prepared interface variants for A/B testing. The tests reduced average contest creation time by 11.2%', 'Created and prepared the company landing page for implementation, helping launch the product and bring 3 Krasnoyarsk schools into closed testing in its first month'], role: 'UX/UI Designer', tags: ['Figma', 'Jira', 'Confluence', 'User Story', 'JTBD', 'CJM', 'IA', 'User Flow'] },
+      { period: 'June 2026 — October 2026', company: 'T-Bank · Spirit', role: 'Product Designer', intro: 'Designed application publishing workflows on an internal PaaS platform for developers.', bullets: ['Redesigned a form to show developers only the settings relevant to the selected service. In usability tests, the task took 16% less time than before.', 'Participated in four UX studies. With the team, analyzed where users encountered difficulties and refined the interface.', 'Designed an interface for managing service load without direct API requests. Built an interactive HTML prototype with AI assistance and tested the form logic.', 'Updated form hints and the sequence of actions. Product analytics showed that the share of visits to documentation fell from 15% to 9%.', 'Proposed consistent rules for placing documentation links. Audited several services and prepared a guide for the design system team.'] },
+      { period: 'November 2025 — May 2026', company: 'Mozgovaya Laboratoriya', role: 'Product Designer', intro: 'The sole designer at an EdTech startup. Designed a platform from scratch to teach school students to work with AI. Tested the MVP with the team at a school in Krasnoyarsk.', bullets: ['Interviews revealed that students did not know where to start. Proposed interactive onboarding with hints. After launch, the bounce rate fell by 26%.', 'Tested two course builder prototypes with teachers. After the selected version was implemented, average course creation time fell by 20%.', 'Created a Figma design system with variables and tokens. Prepared specifications, reviewed designs with developers, and conducted design reviews.', 'Contributed to product strategy and prepared a grant application presentation. The project received a RUB 1.8 million grant.'] },
+      { period: 'April 2024 — October 2025', company: 'LadderEnjoyers', role: 'UX/UI Designer', intro: 'Helped launch a platform for teaching school students programming. Designed websites and CRM systems for clients.', bullets: ['Coordinated three designers, assigned tasks, and reviewed designs.', 'Led design of the programming contest builder. Conducted UX research with school and university students alongside the team.', 'Prepared a UI kit and landing page. The team completed the MVP two weeks ahead of schedule. Three Krasnoyarsk schools joined closed testing in the first month.'] },
     ],
   },
 } as const;
-
 const caseText = {
   ru: {
     date: 'Мозг.лаб • 2025 — 2026', title: 'EdTech-платформа для обучения школьников работе с нейросетями', tags: ['B2B2C', 'EdTech'], project: 'Проект', role: 'Роль', stack: 'Стек', lead: 'Ведущий продуктовый дизайнер',
@@ -76,18 +80,6 @@ function Tags({ items }: { items: readonly string[] }) {
 export function Resume({ locale, close, showStickyClose, animateDismiss = false }: { locale: Locale; close: () => void; showStickyClose: boolean; animateDismiss?: boolean }) {
   const compact = useCompactLayout();
   const copy = locale === 'ru' ? prepareTypography(resumeText.ru) : resumeText.en;
-  const [downloadHint, setDownloadHint] = useState(false);
-  const downloadTooltipId = useId();
-  useEffect(() => {
-    if (!downloadHint) return;
-    const hide = () => setDownloadHint(false);
-    window.addEventListener('resize', hide);
-    window.addEventListener('scroll', hide, true);
-    return () => {
-      window.removeEventListener('resize', hide);
-      window.removeEventListener('scroll', hide, true);
-    };
-  }, [downloadHint]);
   const [dismissing, setDismissing] = useState(false);
   const dismiss = () => {
     if (dismissing) return;
@@ -103,28 +95,36 @@ export function Resume({ locale, close, showStickyClose, animateDismiss = false 
       <img className="overlay-avatar" src={asset('figma/f29c3.png')} alt="" />
       <div className="overlay-profile">
         <h1 id="overlay-resume-title">{copy.name}</h1><p className="overlay-profile-title">{copy.title}</p>
-        <div className="overlay-contact" aria-label={locale === 'ru' ? 'Контакты' : 'Contacts'}><a href="tel:+79509844129">+7 (950) 984 41-29</a><a href="mailto:albinatimofeeva11@gmail.com">albinatimofeeva11@gmail.com</a><a href="https://t.me/Timofeeva_Albina" target="_blank" rel="noreferrer">telegram: @Timofeeva_Albina</a></div>
       </div>
-      <button className="overlay-download" type="button" aria-label={copy.download} aria-disabled="true" data-hint={downloadHint ? 'true' : 'false'} aria-describedby={downloadHint ? downloadTooltipId : undefined}
-        onMouseEnter={() => setDownloadHint(true)} onMouseLeave={() => setDownloadHint(false)} onFocus={() => setDownloadHint(true)} onBlur={() => setDownloadHint(false)}
-        onClick={() => { if (compact) setDownloadHint(true); }} onKeyDown={(event) => {
-          if (event.key === 'Escape' && downloadHint) { event.preventDefault(); event.stopPropagation(); setDownloadHint(false); }
-        }}>
-        <span>{copy.download}</span>{(!compact || downloadHint) && <span className="tooltip" id={downloadTooltipId} role="tooltip">{copy.pdfTooltip}</span>}
-      </button>
+      <ResumeContacts locale={locale} />
+      <div className="overlay-download-group">
+        <a className="overlay-download" href={asset('resume.pdf')} download="Albina-Timofeeva-resume.pdf">{copy.download}</a>
+        {locale === 'en' && <span className="overlay-download-note">{copy.pdfNote}</span>}
+      </div>
       <button className="overlay-close overlay-close-resume" type="button" data-primary-resume-close onClick={dismiss} aria-label={locale === 'ru' ? 'Закрыть резюме' : 'Close resume'}>×</button>
     </header>
-    <section className="overlay-resume-body" aria-label={copy.experience}>
-      {copy.jobs.map((job, index) => <section className="overlay-job" key={job.company}>
-        <div className="overlay-job-main"><div className="overlay-job-period"><span>{job.period}</span><span>{[copy.months5, copy.months6, copy.months17][index]}</span></div><div className="overlay-job-details"><h2>{job.company}</h2><div className="overlay-body-copy"><p>{job.intro}</p><ul>{job.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul></div></div></div>
-        <div className="overlay-job-meta"><strong>{copy.role}</strong><span>{job.role}</span></div><div className="overlay-job-meta"><strong>{copy.stack}</strong><Tags items={job.tags} /></div>
-      </section>)}
-      <section className="overlay-education"><div className="overlay-education-degree"><strong>{copy.degree}</strong><div className="overlay-job-details"><h2>{copy.university}</h2><p>{copy.specialty}</p></div></div><div className="overlay-job-meta"><strong>{copy.languages}</strong><span>{copy.english}<br />{copy.russian}</span></div><div className="overlay-job-meta"><strong>{copy.about}</strong><p>{copy.aboutText}</p></div></section>
-    </section>
+    <div className="overlay-resume-body">
+      <p className="overlay-resume-intro">{copy.aboutText}</p>
+      <section className="overlay-resume-body overlay-resume-experience" aria-label={copy.experience}>
+        <h2 className="overlay-resume-section-title">{copy.experience}</h2>
+        {copy.jobs.map((job) => <section className="overlay-job" key={job.company}>
+          <div className="overlay-job-main"><div className="overlay-job-period"><span>{job.period.split(' — ')[0]}</span><span>— {job.period.split(' — ')[1]}</span></div>
+            <div className="overlay-job-details"><h3>{job.company}</h3><div className="overlay-body-copy"><p>{job.role}</p><p>{job.intro}</p><ul>{job.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}</ul></div></div>
+          </div>
+        </section>)}
+      </section>
+      <section className="overlay-resume-skills">
+        <h2 className="overlay-resume-section-title">{copy.skills}</h2>
+        <Tags items={copy.skillItems} /><p>{copy.tools}</p>
+      </section>
+      <section className="overlay-education">
+        <h2 className="overlay-resume-section-title">{copy.education}</h2>
+        <div className="overlay-education-degree"><strong>{copy.degree}</strong><div className="overlay-job-details"><h3>{copy.university}</h3><p>{copy.specialty}</p><p className="overlay-education-language">{copy.english}</p></div></div>
+      </section>
+    </div>
     <div className="overlay-resume-art"><ResumeArtwork /></div>
   </article>;
 }
-
 type SlideSet = { id: string; label: string; files: readonly string[]; ratio: string };
 function Gallery({ set, locale }: { set: SlideSet; locale: Locale }) {
   const [index, setIndex] = useState(0);
@@ -172,10 +172,9 @@ export function PortfolioOverlays({ kind, locale, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [showStickyClose, setShowStickyClose] = useState(false);
   const [closing, setClosing] = useState(false);
-  const compact = useCompactLayout();
   const requestClose = () => {
     if (closing) return;
-    if (kind === 'resume' && compact && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (kind === 'resume' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setClosing(true);
     } else onClose();
   };

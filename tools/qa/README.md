@@ -1,22 +1,29 @@
-# Mobile section swipes
+# Local QA fixtures
 
-Run `npm run dev`, then open `/tools/qa/mobile-swipes.html` at a mobile viewport
-(320–1100 CSS pixels wide). Keep the browser visible and click **Run swipe checks**.
+These HTML fixtures import the application through Vite. With the local dev server
+running, open the paths below at the indicated viewport size. Click the run button.
+The button exposes `data-status="passed"` or `"failed"` when finished, and
+`#results` contains the JSON checks. Allow the application onboarding to finish.
 
-The 17 checks exercise the actual App using synthetic touch pointer events:
-section order and boundaries, both transition layers, full viewport width,
-stationary header, vertical/short/mouse/canceled gestures, and unchanged resume
-button modal behavior. The fixture is not a production build entry point.
+## Section navigation
 
-Also check on a physical phone: native vertical scrolling, pinch zoom, diagonal
-gestures, and browser-owned back gestures at the screen edges. Synthetic events
-do not verify the browser's native touch arbitration.
+- `/tools/qa/desktop-swipes.html` at 1101 CSS pixels or wider checks that horizontal
+  wheel and drag input cannot change sections, navigation buttons work, the case
+  deck retains its dimensions and vertical scrolling, and Resume opens as a modal.
+- `/tools/qa/mobile-swipes.html` at 320–1100 CSS pixels checks that section swipes
+  do not navigate, the case menu and back button work, the case page scrolls,
+  and Resume opens from the menu and profile with focus restored after closing.
 
-## Desktop section swipes
+Both fixtures check that the PDF download link is enabled and its asset is a PDF.
+The filenames retain their original paths for existing local links.
 
-Open `/tools/qa/desktop-swipes.html` at a desktop viewport and click **Run desktop
-checks**. Its 22 checks cover horizontal wheel input, wheel inertia, mouse drags,
-full browser width, fixed header, original case dimensions and bottom clipping,
-native vertical wheel/zoom handling, nested collage priority, and button routes.
-The wheel events are synthetic. Also exercise a physical trackpad and drag with
-the mouse in the normal app. Project collage gestures remain local to the collage.
+## Resume
+
+- `/tools/qa/resume-refinements.html` checks the resume curtain, period, PDF,
+  scroll and dismissal. Replay onboarding separately to inspect the gallery poses.
+- `/tools/qa/resume-swipe-down.html` checks downward dismissal on compact layouts,
+  rejection of other gestures, and the close button. Desktop touch input should
+  leave the sheet open.
+
+Synthetic events check application routing. Verify native touch scrolling,
+pinch zoom, trackpad behavior and browser edge gestures on physical devices.

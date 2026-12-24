@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Resume and onboarding checks</title><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet"></head><body>
-<div id="root"></div><div style="position:fixed;bottom:0;right:0;z-index:9000;background:white"><button id="intro">Replay onboarding</button><button id="resume">Open resume</button><button id="check">Run resume checks</button><pre id="results" style="max-height:25vh;overflow:auto;font-size:10px"></pre></div>
+<div id="root"></div><div style="position:fixed;bottom:0;right:0;z-index:9000;background:white"><button id="intro">Replay onboarding</button><button id="resume">Open resume</button><button id="run" data-status="idle">Run resume checks</button><pre id="results" style="max-height:25vh;overflow:auto;font-size:10px"></pre></div>
 <script type="module">
 import React from 'react';
 import ReactDOM from 'react-dom/client';
@@ -32,37 +32,45 @@ new MutationObserver(()=>{
     check(label+' gallery clears adjacent letters',p&&p.w.right<p.card.left&&p.card.right<p.r.left);
    }
    check('Gallery returns to initial position',Math.abs(start.card.x-end.card.x)<2&&Math.abs(start.card.y-end.card.y)<1);
-  }catch(error){output.textContent+='\n'+error.message;}
+  }catch(error){output.textContent=JSON.stringify(rows,null,2);}
  },4300);
 }).observe(document.getElementById('root'),{subtree:true,attributes:true,attributeFilter:['data-timeline-running'],childList:true});
 const render=()=>root.render(React.createElement(React.Fragment,null,
-  intro?React.createElement(Onboarding,{key:revision,locale:'ru',onComplete:()=>{output.textContent='Onboarding final pose (held for inspection)';}}):null,
+  intro?React.createElement(Onboarding,{key:revision,locale:'ru',onComplete:()=>{}}):null,
   React.createElement(PortfolioOverlays,{kind,locale:'ru',onClose:()=>{kind=null;render();}})));
 document.querySelector('#intro').onclick=()=>{intro=true;kind=null;revision++;render();};
 document.querySelector('#resume').onclick=()=>{intro=false;kind='resume';render();};
-document.querySelector('#check').onclick=async()=>{
+document.querySelector('#run').onclick=async()=>{
+ const run=document.querySelector('#run');run.disabled=true;run.dataset.status='running';
  rows.length=0;intro=false;kind='resume';render();
  try {
  await wait(80);
  let dialog=document.querySelector('dialog');
  check('Resume opens as a modal',dialog?.open);
- check('Opening curtain moves on mobile only',matchMedia('(max-width:1100px)').matches?getComputedStyle(dialog).transform!=='none':getComputedStyle(dialog).animationName==='none');
+ check('Resume uses curtain opening',getComputedStyle(dialog).animationName.includes('resume-curtain-open'));
  await wait(500);
- check('Updated T-Bank period and duration',dialog.textContent.includes('Июнь 2026')&&dialog.textContent.includes('Октябрь 2026')&&dialog.textContent.includes('5 месяцев'));
+ const period=dialog.querySelector('.overlay-job-period')?.textContent.replace(/\s+/g,' ');
+ check('Updated T-Bank period',period?.includes('Июнь 2026')&&period?.includes('октябрь 2026'),period);
+ const link=dialog.querySelector('a.overlay-download');
+ check('Download is enabled',link?.hasAttribute('download')&&link.getAttribute('aria-disabled')!=='true');
+ const response=await fetch(link.href),bytes=new Uint8Array(await response.arrayBuffer());
+ check('PDF asset is available',response.ok&&String.fromCharCode(...bytes.slice(0,5))==='%PDF-',{status:response.status,bytes:bytes.length});
  check('Download has no icon',!dialog.querySelector('.overlay-download svg'));
  check('Resume fits horizontally',dialog.scrollWidth<=dialog.clientWidth+1,{scroll:dialog.scrollWidth,client:dialog.clientWidth});
  dialog.scrollTop=dialog.scrollHeight/2;
  await wait(50);
  (dialog.querySelector('.overlay-close-resume-sticky')||dialog.querySelector('[data-primary-resume-close]')).click();
  await wait(70);
- check('Closing keeps modal until curtain finishes',!matchMedia('(max-width:1100px)').matches||document.querySelector('dialog')?.classList.contains('is-closing'));
+ check('Closing keeps modal until curtain finishes',matchMedia('(prefers-reduced-motion: reduce)').matches||document.querySelector('dialog')?.classList.contains('is-closing'));
  await wait(420);
  check('Closing removes modal',!document.querySelector('dialog'));
  kind='resume';render();await wait(500);
  check('Reopening resets closing state and scroll',document.querySelector('dialog')?.open&&!document.querySelector('dialog').classList.contains('is-closing')&&document.querySelector('dialog').scrollTop===0);
  document.querySelector('dialog').dispatchEvent(new Event('cancel',{cancelable:true}));
  await wait(420);check('Escape dismissal finishes',!document.querySelector('dialog'));
- }catch(error){output.textContent+='\n'+error.message;}
+ run.dataset.status='passed';run.textContent='PASS: '+rows.length+' checks';
+ }catch(error){run.dataset.status='failed';run.textContent='FAIL: '+error.message;if(!rows.some(row=>!row.pass))rows.push({label:error.message,pass:false});output.textContent=JSON.stringify(rows,null,2);}
+ finally{run.disabled=false;}
 };
 render();
 </script></body></html>

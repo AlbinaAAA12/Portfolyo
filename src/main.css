@@ -57,23 +57,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--pink); outline-
 .contact-links a { color: var(--ink); text-decoration: none; }
 .contact-links a:hover, .contact-links a:focus-visible { color: var(--pink); }
 .intro { font-size: 24px; font-weight: 600; line-height: normal; letter-spacing: -.48px; margin: 0; text-wrap: balance; }
-.testimonial-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.testimonial-viewport { width: 100%; overflow-x: auto; overflow-y: hidden; display: flex; gap: 24px; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x; }
-.testimonial-viewport::-webkit-scrollbar { display: none; }
-.testimonial-viewport--single { overflow: clip; }
-.testimonial { padding: 20px 16px 16px; border-radius: 20px; background: var(--page); display: flex; flex-direction: column; gap: 36px; }
-.testimonial-viewport > .testimonial { flex: 0 0 100%; scroll-snap-align: start; }
-.testimonial-quote { margin: 0; color: var(--ink); font-size: 16px; font-weight: 500; letter-spacing: -.32px; line-height: normal; text-wrap: balance; }
-.testimonial-quote strong { color: var(--ink); font-weight: 500; }
-.testimonial-author { display: flex; align-items: center; gap: 8px; }
-.testimonial-mark { position: relative; display: block; flex: 0 0 40px; width: 40px; height: 40px; }
-.testimonial-mark img { position: absolute; inset: -70% -60% -50% -60%; width: 220%; height: 220%; max-width: none; object-fit: fill; }
-.testimonial-author div { display: flex; flex-direction: column; font-size: 12px; line-height: 1.4; letter-spacing: -.24px; }
-.testimonial-author strong { font-weight: 600; text-transform: capitalize; }
-.testimonial-author span { color: var(--ink); }
-.pagination-dots { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 0; }
-.pagination-dots button { width: 4px; height: 4px; padding: 0; border: 0; border-radius: 50%; background: var(--muted); cursor: pointer; }
-.pagination-dots button.current { width: 8px; height: 8px; background: var(--ink); }
 .collage-panel { position: relative; width: 592px; height: 584px; min-width: 0; min-height: 0; border-radius: 34px; overflow: hidden; background: #fff; }
 .brand-strip { height: 68px; flex: 0 0 68px; background: white; border-radius: 100px; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .brand-strip > div { height: 100%; min-width: 0; display: flex; align-items: center; justify-content: center; }
@@ -100,13 +83,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--pink); outline-
 .more-button--mozglab:hover, .more-button--mozglab:focus-visible { background: var(--pink); }
 .more-button { transition: background .15s ease, transform .15s ease; }
 .tooltip { position: absolute; left: 50%; top: calc(100% + 8px); z-index: 4; width: max-content; max-width: min(360px, calc(100vw - 32px)); pointer-events: none; opacity: 0; transform: translate(-50%, -4px); padding: 8px 12px; border-radius: 100px; background: var(--pink); color: white; font-size: 12px; line-height: 1.35; white-space: normal; text-align: center; transition: opacity .15s, transform .15s; }
-.more-button[data-hint="true"] .tooltip, .overlay-download[data-hint="true"] .tooltip,
-.resume-control[data-hint="true"] .tooltip { opacity: 1; transform: translate(-50%, 0); }
-/* Keep the shared pink hint inside the right edge on both layouts. */
+.more-button[data-hint="true"] .tooltip, .overlay-download[data-hint="true"] .tooltip { opacity: 1; transform: translate(-50%, 0); }
 .resume-control { position: relative; }
-.resume-control[aria-disabled="true"] { cursor: default; }
-.resume-control .tooltip { left: auto; right: 0; transform: translateY(-4px); font-size: 12px; font-weight: 600; letter-spacing: -.32px; white-space: normal; }
-.resume-control[data-hint="true"] .tooltip { transform: translateY(0); }
 .topbar { position: relative; z-index: 5; }
 
 .case-description { font-size: 24px; line-height: normal; font-weight: 600; letter-spacing: -.48px; text-wrap: balance; }
@@ -179,17 +157,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--pink); outline-
   .mobile-project-caption { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; }
   .mobile-project-caption > span { font-size: 20px; font-weight: 600; letter-spacing: -.4px; }
   .mobile-project-caption img { display: block; width: 28px; height: 28px; flex: 0 0 28px; }
-  .testimonial-wrap { order: 2; width: 100%; padding: 16px; border-radius: 24px; background: var(--surface); gap: 8px; }
-  .testimonial-viewport { width: 100%; margin: 0; touch-action: auto; }
-  .testimonial { padding: 4px 0 0; border-radius: 0; background: transparent; gap: 24px; }
-  .testimonial-viewport > .testimonial { flex-basis: 100%; }
-  .testimonial-quote { font-size: 14px; line-height: 1.45; letter-spacing: -.2px; }
-  .testimonial-author div { font-size: 12px; }
-  .pagination-dots { gap: 0; padding: 4px 0; }
-  .pagination-dots button { position: relative; width: 24px; height: 44px; flex: 0 0 24px; background: transparent; }
-  .pagination-dots button::after { position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); content: ''; transform: translate(-50%, -50%); }
-  .pagination-dots button.current { width: 24px; height: 44px; background: transparent; }
-  .pagination-dots button.current::after { width: 6px; height: 6px; background: var(--ink); }
   .brand-strip { height: auto; flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 32px; gap: 16px 20px; padding: 20px; border-radius: 24px; }
   .brand-strip > div { min-width: 0; height: 32px; }
   .brand-strip img { max-width: min(100%, 100px); max-height: 32px; }
@@ -257,7 +224,4 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--pink); outline-
   .profile-identity h1 { font-size: 18px; }
   .brand-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .brand-strip .brand-spirit img { width: min(103.275px, 100%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .testimonial-viewport { scroll-behavior: auto; }
 }
