@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mascot motion regression checks</title>
+  <style>
+    body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 18px;color:#33251f}
+    button{font:inherit;padding:8px 14px}#results{white-space:pre-wrap;background:#f4f0ec;padding:14px;min-height:180px}
+  </style>
+</head>
+<body>
+  <h1>Mascot motion regression checks</h1>
+  <button id="run" data-status="idle">Run checks</button>
+  <pre id="results">Not run</pre>
+  <script type="module">
+    import { createAlbinaMotion } from '/src/components/main/albinaMotion.ts';
+
+    const run = document.querySelector('#run');
+    const results = document.querySelector('#results');
+    const rows = [];
+    const check = (label, pass, data) => {
+      rows.push({ label, pass: !!pass, ...(data === undefined ? {} : { data }) });
+      results.textContent = JSON.stringify(rows, null, 2);
+      if (!pass) throw new Error(label);
+    };
+    const simulate = (motion, fps, predicate, seconds = 30) => {
+      const count = Math.ceil(seconds * fps);
+      const seen = new Set([motion.j]);
+      for (let i = 0; i < count && !predicate(); i++) {
+        motion.advance(1 / fps);
+        seen.add(motion.j);
+      }
+      return seen;
+    };
+    const toss = (motion, side, id = 1) => {
+      const home = 1884 / 2;
+      motion.take(home, 0, id, false);
+      motion.move(home + side * 450, -300);
+      motion.advance(0.8);
+      motion.letGo();
+    };
+
+    run.onclick = () => {
+      run.disabled = true;
+      run.dataset.status = 'running';
+      rows.length = 0;
+      results.textContent = '[]';
+      try {
+        const fresh = createAlbinaMotion(1884, 348);
+        check('Starts at the center on pocket frame 31', fresh.state === 'idle' && fresh.j === 31 && fresh.x === 942 && fresh.h === 0, { state: fresh.state, j: fresh.j, x: fresh.x, h: fresh.h });
+        check('Initial state is inactive', !fresh.active);
+
+        fresh.notice();
+        const hoverFrames = [];
+        for (const seconds of [0.05, 0.15, 0.2, 0.2]) {
+          fresh.advance(seconds);
+          hoverFrames.push(fresh.j);
+        }
+        check('Hover advances through look, smile, wink, smile', JSON.stringify(hoverFrames) === JSON.stringify([33, 34, 35, 34]), hoverFrames);
+        fresh.leave();
+        fresh.advance(0.3);
+        check('Leaving restores pocket frame 31 and stops', fresh.j === 31 && fresh.soft === 0 && !fresh.active, { j: fresh.j, soft: fresh.soft, active: fresh.active });
+
+        const touched = createAlbinaMotion(1884, 348);
+        touched.take(942, 0, 9, true);
+        touched.letGo();
+        touched.advance(0.05);
+        check('Touch tap triggers the face reaction', touched.j === 33 && touched.active, { j: touched.j, active: touched.active });
+        touched.advance(1.6);
+        check('Touch reaction settles on pocket frame 31', touched.j === 31 && !touched.active, { j: touched.j, active: touched.active });
+
+        const held = createAlbinaMotion(1884, 348);
+        held.take(942, 0, 41, false);
+        held.move(1110, -180);
+        held.advance(15);
+        check('Fifteen seconds held stays captured without release', held.state === 'held' && held.pointer === 41 && held.active, { state: held.state, pointer: held.pointer, h: held.h });
+
+        const captured = createAlbinaMotion(1884, 348);
+        captured.take(942, 0, 5, false);
+        captured.move(1192, -320);
+        captured.advance(0.2);
+        captured.letGo();
+        captured.advance(0.03);
+        const wasAirborne = captured.state === 'fall' && captured.h > 0;
+        captured.take(captured.x, 0, 6, false);
+        check('Can catch the mascot during a fall', wasAirborne && captured.state === 'held' && captured.pointer === 6 && captured.h > 0, { wasAirborne, state: captured.state, pointer: captured.pointer, h: captured.h });
+        captured.reset();
+
+        let allFrames = new Set([31]);
+        for (const fps of [30, 60, 120]) {
+          for (const side of [-1, 1]) {
+            const motion = createAlbinaMotion(1884, 348);
+            toss(motion, side);
+            const seen = simulate(motion, fps, () => motion.state === 'idle' && motion.j === 31 && !motion.active);
+            for (const frame of seen) allFrames.add(frame);
+            check(`Returns to center from ${side < 0 ? 'left' : 'right'} at ${fps} Hz`, motion.state === 'idle' && motion.j === 31 && Math.abs(motion.x - 942) < 0.001 && motion.h === 0 && !motion.active, { state: motion.state, j: motion.j, x: motion.x, h: motion.h, active: motion.active });
+          }
+        }
+        check('Frame 32 is never selected', !allFrames.has(32), [...allFrames].sort((a, b) => a - b));
+
+        const leftHome = 176;
+        const manualLeft = createAlbinaMotion(1650, 110, leftHome);
+        manualLeft.take(leftHome, 0, 12, false);
+        manualLeft.move(leftHome + 450, -100);
+        manualLeft.advance(0.8);
+        manualLeft.letGo();
+        const manualFrames = simulate(manualLeft, 60, () => manualLeft.state === 'idle' && manualLeft.j === 31 && !manualLeft.active);
+        check('Manual throw returns to left home at frame 31', manualLeft.state === 'idle' && manualLeft.j === 31 && Math.abs(manualLeft.x - leftHome) < 0.001 && manualLeft.h === 0 && !manualLeft.active, { state: manualLeft.state, j: manualLeft.j, x: manualLeft.x, h: manualLeft.h, active: manualLeft.active });
+        check('Manual left-home throw avoids frame 32', !manualFrames.has(32), [...manualFrames].sort((a, b) => a - b));
+
+        const keyboardLeft = createAlbinaMotion(1650, 110, leftHome);
+        keyboardLeft.example();
+        const keyboardFrames = simulate(keyboardLeft, 60, () => keyboardLeft.state === 'idle' && keyboardLeft.j === 31 && !keyboardLeft.active);
+        check('Keyboard example throws right from left home and returns to frame 31', keyboardLeft.state === 'idle' && keyboardLeft.j === 31 && Math.abs(keyboardLeft.x - leftHome) < 0.001 && keyboardLeft.h === 0 && !keyboardLeft.active, { state: keyboardLeft.state, j: keyboardLeft.j, x: keyboardLeft.x, h: keyboardLeft.h, active: keyboardLeft.active });
+        check('Keyboard left-home throw avoids frame 32', !keyboardFrames.has(32), [...keyboardFrames].sort((a, b) => a - b));
+
+        run.dataset.status = 'passed';
+        run.textContent = `PASS: ${rows.length} checks`;
+      } catch (error) {
+        run.dataset.status = 'failed';
+        run.textContent = `FAIL: ${error.message}`;
+        if (!rows.some(row => !row.pass)) rows.push({ label: error.message, pass: false });
+        results.textContent = JSON.stringify(rows, null, 2);
+      } finally {
+        run.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
