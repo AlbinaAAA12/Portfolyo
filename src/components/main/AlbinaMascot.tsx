@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Locale } from '../../types';
 import { asset } from '../../lib/assets';
+import { playUiSound } from '../../lib/uiSounds';
 import { createAlbinaMotion } from './albinaMotion';
 import './albinaMascot.css';
 
@@ -51,7 +52,15 @@ export default function AlbinaMascot({ locale, playbackEnabled }: Props) {
     let disposed = false;
     let framesReady = false;
     let hovering = false;
+    let hoverTimer: number | null = null;
+    let liftSoundPlayed = false;
+    let liftSoundAllowed = false;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    const cancelHover = () => {
+      if (hoverTimer !== null) window.clearTimeout(hoverTimer);
+      hoverTimer = null;
+    };
 
     const paintPose = (id: number) => {
       const pose = cells[id];
@@ -101,12 +110,22 @@ export default function AlbinaMascot({ locale, playbackEnabled }: Props) {
     const tick = (now: number) => {
       raf = 0;
       motion.advance(previous ? Math.min(.075, (now - previous) / 1000) : 0);
+      if (!liftSoundPlayed && liftSoundAllowed && (motion.state === 'held' || motion.state === 'fall') && motion.h > 2) {
+        liftSoundPlayed = true;
+        playUiSound('swipe_03');
+      }
+      if (liftSoundAllowed && liftSoundPlayed && motion.state === 'land') {
+        liftSoundAllowed = false;
+        playUiSound('mascot_land');
+      }
       previous = now;
       draw();
       if (motion.active) schedule();
       else previous = 0;
     };
     const resize = () => {
+      cancelHover();
+      hovering = false;
       const rect = scene.getBoundingClientRect();
       const card = scene.closest<HTMLElement>('.profile-card');
       const portrait = card?.querySelector<HTMLElement>('.portrait');
@@ -139,12 +158,16 @@ export default function AlbinaMascot({ locale, playbackEnabled }: Props) {
       return false;
     };
     const down = (event: PointerEvent) => {
-      if (!playbackEnabled || reduced.matches || !framesReady || event.button !== 0 || motion.pointer !== null) return;
+      if (!event.isTrusted || !playbackEnabled || reduced.matches || !framesReady || event.button !== 0 || motion.pointer !== null) return;
       const [x, y] = coordinates(event);
       if (!near(x, y)) return;
+      cancelHover();
+      playUiSound('button');
       canvas.setPointerCapture(event.pointerId);
       hovering = false;
       motion.take(x, y, event.pointerId, event.pointerType === 'touch');
+      liftSoundPlayed = motion.h > 2;
+      liftSoundAllowed = true;
       canvas.style.cursor = 'grabbing';
       schedule();
     };
@@ -154,10 +177,20 @@ export default function AlbinaMascot({ locale, playbackEnabled }: Props) {
       if (motion.pointer !== null) {
         if (motion.pointer === event.pointerId) { motion.move(x, y); schedule(); }
       } else if (event.pointerType === 'mouse' || event.pointerType === 'pen') {
-        if (near(x, y)) { hovering = true; motion.notice(); canvas.style.cursor = 'grab'; schedule(); }
+        if (near(x, y)) {
+          if (!hovering && event.isTrusted) {
+            cancelHover();
+            hoverTimer = window.setTimeout(() => {
+              hoverTimer = null;
+              if (hovering && !disposed && playbackEnabled && !reduced.matches) playUiSound('mascot_hover');
+            }, 70);
+          }
+          hovering = true; motion.notice(); canvas.style.cursor = 'grab'; schedule();
+        }
         else {
           canvas.style.cursor = 'default';
           if (hovering) {
+            cancelHover();
             hovering = false;
             motion.miss();
             if (motion.active) schedule();
@@ -174,12 +207,13 @@ export default function AlbinaMascot({ locale, playbackEnabled }: Props) {
       schedule();
     };
     const lost = (event: PointerEvent) => {
-      if (motion.pointer === event.pointerId) { motion.letGo(); canvas.style.cursor = 'default'; schedule(); }
+      if (motion.pointer === event.pointerId) { liftSoundAllowed = false; motion.letGo(); canvas.style.cursor = 'default'; schedule(); }
     };
-    const leave = (event: PointerEvent) => { if (event.pointerType !== 'touch') { hovering = false; motion.leave(); schedule(); } };
+    const leave = (event: PointerEvent) => { if (event.pointerType !== 'touch') { cancelHover(); hovering = false; motion.leave(); schedule(); } };
     const blur = () => {
       const pointer = motion.pointer;
       if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
+      cancelHover();
       motion.reset();
       canvas.style.cursor = 'default';
       previous = 0;
@@ -189,6 +223,7 @@ export default function AlbinaMascot({ locale, playbackEnabled }: Props) {
       if (event.target !== canvas || !playbackEnabled || reduced.matches || !framesReady) return;
       if (event.key === 'Escape') {
         event.preventDefault();
+        cancelHover();
         const pointer = motion.pointer;
         if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
         motion.reset();
@@ -197,13 +232,14 @@ export default function AlbinaMascot({ locale, playbackEnabled }: Props) {
         previous = 0;
         draw();
       }
-      else if ((event.key === 'Enter' || event.code === 'Space') && !event.repeat && motion.pointer === null) { event.preventDefault(); motion.example(); schedule(); }
+      else if ((event.key === 'Enter' || event.code === 'Space') && !event.repeat && motion.pointer === null) { event.preventDefault(); liftSoundPlayed = false; liftSoundAllowed = event.isTrusted; motion.example(); schedule(); }
     };
     const motionChange = () => {
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       const pointer = motion.pointer;
       if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
+      cancelHover();
       motion.reset();
       canvas.style.cursor = 'default';
       previous = 0;
@@ -234,6 +270,7 @@ export default function AlbinaMascot({ locale, playbackEnabled }: Props) {
     window.addEventListener('resize', resize);
     return () => {
       disposed = true;
+      cancelHover();
       observer.disconnect();
       styleObserver?.disconnect();
       if (raf) cancelAnimationFrame(raf);
